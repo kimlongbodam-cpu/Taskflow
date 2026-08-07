@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeamFlow AI — Phác thảo tương tác</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/screens.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">&#10022;</div>
+      <span>TeamFlow <em>AI</em></span>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">Làm việc</div>
+      <button class="nav-item active" data-screen="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Tổng quan</span>
+      </button>
+      <button class="nav-item" data-screen="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/></svg>
+        <span>Công việc</span>
+        <span class="nav-badge">2</span>
+      </button>
+      <button class="nav-item" data-screen="projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+        <span>Dự án</span>
+        <span class="nav-badge" style="background:var(--amber)">1</span>
+      </button>
+      <button class="nav-item" data-screen="calendar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span>Lịch</span>
+      </button>
+      <div class="nav-label">Cộng tác</div>
+      <button class="nav-item" data-screen="chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        <span>Trò chuyện</span>
+        <span class="nav-badge">5</span>
+      </button>
+      <button class="nav-item" data-screen="ai">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>
+        <span>AI &amp; nhắc việc</span>
+        <span class="nav-badge ai">4</span>
+      </button>
+      <button class="nav-item" data-screen="reports">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        <span>Báo cáo</span>
+      </button>
+      <div class="nav-label">Hệ thống</div>
+      <button class="nav-item" data-screen="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <span>Cài đặt</span>
+      </button>
+    </nav>
+    <div class="user-card">
+      <div class="av" style="background:#0EA5E9">MN</div>
+      <div class="meta">
+        <div class="name">Minh Nguyễn</div>
+        <div class="role">Trưởng phòng KD</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="topbar">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input placeholder="Tìm task, tin nhắn, người dùng...">
+        <kbd>Ctrl K</kbd>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn btn-ai" onclick="go('ai')">&#10022; Cấu hình nhắc</button>
+      <button class="btn btn-primary" onclick="openModal()">+ Tạo task</button>
+      <button class="icon-btn" title="Thông báo">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+        <span class="dot"></span>
+      </button>
+      <div class="av" style="background:#0EA5E9">MN</div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- ====== SCREEN: DASHBOARD ====== -->
+      <section class="screen active" id="screen-dashboard">
+        <div class="page-head">
+          <div>
+            <h1>Chào Minh, hôm nay là Thứ Ba</h1>
+            <div class="sub">04/08/2026 · Bạn có 5 việc cần làm hôm nay, 4 việc đang được theo dõi</div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-ghost">Tuần này</button>
+            <button class="btn btn-primary" onclick="openModal()">+ Tạo task</button>
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div class="k-icon ki-blue"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/></svg></div>
+            <div class="k-label">Việc hôm nay</div><div class="k-num">5</div><div class="k-trend">2 đã xong lúc 10:30</div>
+          </div>
+          <div class="kpi">
+            <div class="k-icon ki-amber"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+            <div class="k-label">Sắp đến hạn (7 ngày)</div><div class="k-num">8</div><div class="k-trend">Gần nhất: 17:00 hôm nay</div>
+          </div>
+          <div class="kpi">
+            <div class="k-icon ki-red"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
+            <div class="k-label">Quá hạn</div><div class="k-num" style="color:var(--red)">2</div><div class="k-trend">AI đã nhắc 3 lần</div>
+          </div>
+          <div class="kpi">
+            <div class="k-icon ki-ai">&#10022;</div>
+            <div class="k-label">Đang theo dõi</div><div class="k-num" style="color:var(--ai-1)">4</div><div class="k-trend">1 việc có nguy cơ trễ</div>
+          </div>
+        </div>
+
+        <div class="ai-panel">
+          <div class="card-head">
+            <h3>&#10022; Theo dõi &amp; nhắc việc</h3>
+            <span class="badge b-ai">Cập nhật 5 phút trước</span>
+          </div>
+          <div class="insight">
+            <div class="i-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
+            <div>
+              <div class="i-text"><b>“Gửi báo giá khách Hoàng Gia”</b> có nguy cơ trễ hạn: còn 2 ngày nhưng chưa cập nhật tiến độ trong 3 ngày. Hệ thống đề xuất nhắc <b>Lan Anh</b> lúc 14:00 hôm nay.</div>
+              <div class="i-actions">
+                <button class="btn btn-ai sm" onclick="toast('Đã gửi lời nhắc cho Lan Anh','ai')">Nhắc ngay</button>
+                <button class="btn btn-ghost sm" onclick="toast('Hệ thống sẽ nhắc lúc 14:00')">Giữ lịch 14:00</button>
+              </div>
+            </div>
+          </div>
+          <div class="insight">
+            <div class="i-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+            <div>
+              <div class="i-text">Có <b>3 task chưa cập nhật trong 5 ngày</b>. Reminder đã được xếp theo quiet hours của từng người nhận.</div>
+              <div class="i-actions">
+                <button class="btn btn-ai sm" onclick="go('ai')">Xem lịch nhắc</button>
+                <button class="btn btn-ghost sm" onclick="toast('Đã mở danh sách task (demo)')">Xem task</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head"><h3>Deadline 7 ngày tới</h3><button class="btn btn-ghost sm" onclick="go('calendar')">Xem lịch</button></div>
+            <div>
+              <div class="dl-item">
+                <div class="dl-date"><div class="d">04</div><div class="m">Th8</div></div>
+                <div class="dl-info"><div class="t">Chốt hợp đồng khách Minh Phát</div><div class="s">Phòng Kinh doanh · Lan Anh</div></div>
+                <span class="badge b-p1">P1</span><span class="badge b-red">17:00 hôm nay</span>
+              </div>
+              <div class="dl-item">
+                <div class="dl-date"><div class="d">05</div><div class="m">Th8</div></div>
+                <div class="dl-info"><div class="t">Demo app quản lý kho v2</div><div class="s">Phòng Kỹ thuật · Quốc Bảo</div></div>
+                <span class="badge b-p2">P2</span><span class="badge b-amber">Ngày mai</span>
+              </div>
+              <div class="dl-item">
+                <div class="dl-date"><div class="d">07</div><div class="m">Th8</div></div>
+                <div class="dl-info"><div class="t">Cập nhật báo cáo tuần phòng KD <span class="badge b-ai">&#10022; Nhắc tự động</span></div><div class="s">Minh Nguyễn · nhắc lúc 08:00</div></div>
+                <span class="badge b-p3">P3</span><span class="badge b-gray">Thứ Sáu</span>
+              </div>
+              <div class="dl-item">
+                <div class="dl-date"><div class="d">10</div><div class="m">Th8</div></div>
+                <div class="dl-info"><div class="t">Onboarding 3 nhân viên mới</div><div class="s">Phòng Nhân sự · Thu Hà</div></div>
+                <span class="badge b-p3">P3</span><span class="badge b-gray">Tuần sau</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Hoạt động gần đây</h3></div>
+            <div>
+              <div class="feed-item"><div class="av sm av-ai">AI</div><div class="f-text"><b>Hệ thống nhắc việc</b> đã nhắc <b>Lan Anh</b> về deadline “Báo giá Hoàng Gia”</div><div class="f-time">5'</div></div>
+              <div class="feed-item"><div class="av sm" style="background:#F59E0B">QB</div><div class="f-text"><b>Quốc Bảo</b> hoàn thành “Fix bug đăng nhập”</div><div class="f-time">18'</div></div>
+              <div class="feed-item"><div class="av sm av-ai">AI</div><div class="f-text"><b>Hệ thống theo dõi</b> đánh dấu “Chuẩn bị slide họp G7” lâu chưa cập nhật</div><div class="f-time">32'</div></div>
+              <div class="feed-item"><div class="av sm" style="background:#EC4899">LA</div><div class="f-text"><b>Lan Anh</b> cập nhật tiến độ “Hợp đồng Minh Phát” → 80%</div><div class="f-time">1g</div></div>
+              <div class="feed-item"><div class="av sm" style="background:#10B981">TH</div><div class="f-text"><b>Thu Hà</b> bình luận trong “Onboarding nhân viên mới”</div><div class="f-time">2g</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: TASKS (KANBAN) ====== -->
+      <section class="screen" id="screen-tasks">
+        <div class="page-head">
+          <div>
+            <h1>Công việc</h1>
+            <div class="sub">Phòng Kinh doanh · 12 task đang mở · 3 thuộc dự án</div>
+          </div>
+          <div class="actions">
+            <select class="proj-filter" onchange="toast('Lọc task theo dự án (demo)')">
+              <option>Dự án: Tất cả</option>
+              <option>Website bán hàng Tân Phú</option>
+              <option>App quản lý kho v2</option>
+              <option>Chiến dịch marketing Q3</option>
+              <option>Không thuộc dự án</option>
+            </select>
+            <div class="view-tabs">
+              <button class="active">Kanban</button><button onclick="toast('Chế độ danh sách (demo)')">Danh sách</button><button onclick="go('calendar')">Lịch</button>
+            </div>
+            <button class="btn btn-primary" onclick="openModal()">+ Tạo task</button>
+          </div>
+        </div>
+
+        <div class="board">
+          <!-- Cột 1 -->
+          <div class="col" data-col="new">
+            <div class="col-head"><span class="dotc" style="background:var(--p3)"></span>Mới<span class="count">3</span></div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p1">P1</span><span class="badge b-gray">KD-128</span></div>
+              <div class="t-title">Gọi điện chăm sóc 10 khách hàng tiềm năng</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div></div><div class="t-due">&#9202; 06/08</div></div>
+            </div>
+            <div class="task is-ai" draggable="true">
+              <div class="t-top"><span class="badge b-p3">P3</span><span class="badge b-ai">&#10022; Nhắc tự động</span></div>
+              <div class="t-title">Tổng hợp số liệu doanh số tháng 7</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div></div><div class="t-due">&#9202; 07/08</div></div>
+              <div class="progress"><i style="width:30%"></i></div>
+            </div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p4">P4</span><span class="badge b-gray">KD-131</span></div>
+              <div class="t-title">Cập nhật lại danh sách đối tác Q3</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div></div><div class="t-due">&#9202; 12/08</div></div>
+            </div>
+            <button class="add-task" onclick="openModal()">+ Thêm task</button>
+          </div>
+          <!-- Cột 2 -->
+          <div class="col" data-col="doing">
+            <div class="col-head"><span class="dotc" style="background:var(--amber)"></span>Đang làm<span class="count">4</span></div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p1">P1</span><span class="badge b-gray">KD-120</span></div>
+              <div class="t-title">Chốt hợp đồng khách Minh Phát</div>
+              <div class="t-sub"><span class="badge b-red">Sắp trễ — AI đang theo dõi</span></div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div></div><div class="t-due late">&#9202; 17:00 hôm nay</div></div>
+              <div class="progress"><i style="width:80%"></i></div>
+            </div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p2">P2</span><span class="badge b-gray">KD-115</span></div>
+              <div class="t-title">Gửi báo giá khách Hoàng Gia</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div><div class="av sm" style="background:#F59E0B">QB</div></div><div class="t-due">&#9202; 06/08</div></div>
+              <div class="progress"><i style="width:45%"></i></div>
+            </div>
+            <div class="task is-ai" draggable="true">
+              <div class="t-top"><span class="badge b-p2">P2</span><span class="badge b-ai">&#10022; Đang theo dõi</span></div>
+              <div class="t-title">Soạn email marketing chiến dịch tháng 8</div>
+              <div class="t-sub"><span class="badge b-proj">&#128193; Marketing Q3</span></div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div><div class="av sm" style="background:#0EA5E9">MN</div></div><div class="t-due">&#9202; 08/08</div></div>
+              <div class="progress"><i style="width:60%"></i></div>
+            </div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p3">P3</span><span class="badge b-gray">KD-119</span></div>
+              <div class="t-title">Khảo sát nhu cầu khách hàng doanh nghiệp</div>
+              <div class="t-sub"><span class="badge b-proj">&#128193; Website Tân Phú</span></div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#10B981">TH</div></div><div class="t-due">&#9202; 11/08</div></div>
+              <div class="progress"><i style="width:20%"></i></div>
+            </div>
+          </div>
+          <!-- Cột 3 -->
+          <div class="col" data-col="review">
+            <div class="col-head"><span class="dotc" style="background:var(--ai-1)"></span>Chờ duyệt<span class="count">2</span></div>
+            <div class="task is-ai" draggable="true">
+              <div class="t-top"><span class="badge b-p3">P3</span><span class="badge b-ai">&#10022; Nhắc tự động</span></div>
+              <div class="t-title">Cập nhật báo cáo tuần phòng Kinh doanh</div>
+              <div class="t-sub"><span class="badge b-amber">Chờ Minh duyệt</span></div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div></div><div class="t-due">&#9202; 07/08</div></div>
+            </div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p2">P2</span><span class="badge b-gray">KD-108</span></div>
+              <div class="t-title">Kế hoạch doanh số tháng 8</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div></div><div class="t-due">&#9202; 05/08</div></div>
+            </div>
+          </div>
+          <!-- Cột 4 -->
+          <div class="col" data-col="done">
+            <div class="col-head"><span class="dotc" style="background:var(--green)"></span>Hoàn thành<span class="count">3</span></div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p2">P2</span><span class="badge b-green">Đúng hạn</span></div>
+              <div class="t-title">Ký hợp đồng đại lý miền Nam</div>
+              <div class="t-sub"><span class="badge b-proj">&#128193; Đại lý miền Nam</span></div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div></div><div class="t-due">&#10003; 03/08</div></div>
+              <div class="progress"><i class="done" style="width:100%"></i></div>
+            </div>
+            <div class="task" draggable="true">
+              <div class="t-top"><span class="badge b-p3">P3</span><span class="badge b-green">Đúng hạn</span></div>
+              <div class="t-title">Đào tạo sản phẩm mới cho sales</div>
+              <div class="t-meta"><div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div><div class="av sm" style="background:#10B981">TH</div></div><div class="t-due">&#10003; 01/08</div></div>
+              <div class="progress"><i class="done" style="width:100%"></i></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: PROJECTS ====== -->
+      <section class="screen" id="screen-projects">
+
+        <!-- Danh sách dự án -->
+        <div id="projList">
+          <div class="page-head">
+            <div>
+              <h1>Dự án</h1>
+              <div class="sub">5 dự án · 1 đang có rủi ro — AI đang theo dõi</div>
+            </div>
+            <div class="actions">
+              <div class="view-tabs">
+                <button class="active" onclick="tabToggle(this)">Tất cả</button>
+                <button onclick="tabToggle(this)">Đang chạy</button>
+                <button onclick="tabToggle(this)">Rủi ro</button>
+                <button onclick="tabToggle(this)">Hoàn thành</button>
+              </div>
+              <button class="btn btn-primary" onclick="openProjModal()">+ Tạo dự án</button>
+            </div>
+          </div>
+
+          <div class="proj-grid">
+            <div class="proj-card risk" onclick="openProject()">
+              <div class="p-top"><span class="badge b-p3">Kỹ thuật</span><span class="badge b-amber">&#9888; Rủi ro</span></div>
+              <div class="p-name">Website bán hàng Tân Phú</div>
+              <div class="p-desc">Web TMĐT + thanh toán online cho chuỗi 12 cửa hàng</div>
+              <div class="p-progress"><div class="p-bar"><i class="risk" style="width:68%"></i></div><span>68%</span></div>
+              <div class="p-ai">&#10022; Theo dõi: module thanh toán đã quá hạn 3 ngày — reminder đã được gửi</div>
+              <div class="p-foot">
+                <div class="av-stack"><div class="av sm" style="background:#F59E0B">QB</div><div class="av sm" style="background:#6366F1">ĐA</div></div>
+                <span class="p-due">&#9202; 28/08 · 17/25 task</span>
+              </div>
+            </div>
+            <div class="proj-card" onclick="toast('Bản demo: thử mở dự án Website Tân Phú')">
+              <div class="p-top"><span class="badge b-p3">Kỹ thuật</span><span class="badge b-green">Đúng tiến độ</span></div>
+              <div class="p-name">App quản lý kho v2</div>
+              <div class="p-desc">Quét mã vạch, cảnh báo tồn kho tối thiểu, đồng bộ ERP</div>
+              <div class="p-progress"><div class="p-bar"><i style="width:82%"></i></div><span>82%</span></div>
+              <div class="p-foot">
+                <div class="av-stack"><div class="av sm" style="background:#F59E0B">QB</div><div class="av sm" style="background:#0EA5E9">MN</div></div>
+                <span class="p-due">&#9202; 20/08 · 23/28 task</span>
+              </div>
+            </div>
+            <div class="proj-card" onclick="toast('Bản demo: thử mở dự án Website Tân Phú')">
+              <div class="p-top"><span class="badge b-p2">Marketing</span><span class="badge b-green">Đúng tiến độ</span></div>
+              <div class="p-name">Chiến dịch marketing Q3</div>
+              <div class="p-desc">Email, mạng xã hội &amp; sự kiện ra mắt sản phẩm mới</div>
+              <div class="p-progress"><div class="p-bar"><i style="width:45%"></i></div><span>45%</span></div>
+              <div class="p-foot">
+                <div class="av-stack"><div class="av sm" style="background:#0EA5E9">MN</div><div class="av sm" style="background:#EC4899">LA</div></div>
+                <span class="p-due">&#9202; 15/09 · 9/20 task</span>
+              </div>
+            </div>
+            <div class="proj-card" onclick="toast('Bản demo: thử mở dự án Website Tân Phú')">
+              <div class="p-top"><span class="badge b-p4">Nhân sự</span><span class="badge b-green">Đúng tiến độ</span></div>
+              <div class="p-name">Tuyển dụng &amp; onboarding Q3</div>
+              <div class="p-desc">Tuyển 8 vị trí, chương trình hội nhập 2 tuần cho người mới</div>
+              <div class="p-progress"><div class="p-bar"><i style="width:30%"></i></div><span>30%</span></div>
+              <div class="p-foot">
+                <div class="av-stack"><div class="av sm" style="background:#10B981">TH</div><div class="av sm" style="background:#0EA5E9">MN</div></div>
+                <span class="p-due">&#9202; 30/09 · 4/13 task</span>
+              </div>
+            </div>
+            <div class="proj-card" onclick="toast('Bản demo: thử mở dự án Website Tân Phú')">
+              <div class="p-top"><span class="badge b-proj">Kinh doanh</span><span class="badge b-green">&#10003; Hoàn thành</span></div>
+              <div class="p-name">Ký kết đại lý miền Nam</div>
+              <div class="p-desc">Mở 5 đại lý mới tại TP.HCM &amp; Đồng Nai — xong sớm 2 ngày</div>
+              <div class="p-progress"><div class="p-bar"><i class="done" style="width:100%"></i></div><span>100%</span></div>
+              <div class="p-foot">
+                <div class="av-stack"><div class="av sm" style="background:#EC4899">LA</div><div class="av sm" style="background:#0EA5E9">MN</div></div>
+                <span class="p-due">&#10003; 03/08 · 12/12 task</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chi tiết dự án -->
+        <div id="projDetail" style="display:none">
+          <div class="page-head">
+            <div style="display:flex;align-items:center;gap:14px">
+              <button class="btn btn-ghost" onclick="backToProjects()">‹ Dự án</button>
+              <div>
+                <h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Website bán hàng Tân Phú <span class="badge b-amber">&#9888; Rủi ro</span></h1>
+                <div class="sub">Phòng Kỹ thuật · Quản lý: Quốc Bảo · 01/06 → 28/08/2026</div>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-ai" onclick="toast('Đã đánh giá lại các deadline và lịch nhắc','ai')">&#10022; Đánh giá theo dõi</button>
+              <button class="btn btn-primary" onclick="openModal()">+ Thêm task</button>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <div class="k-icon ki-blue"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg></div>
+              <div class="k-label">Tiến độ tổng</div><div class="k-num">68%</div><div class="k-trend">Kế hoạch 74% — chậm 6 điểm</div>
+            </div>
+            <div class="kpi">
+              <div class="k-icon ki-blue"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/></svg></div>
+              <div class="k-label">Task hoàn thành</div><div class="k-num">17/25</div><div class="k-trend">5 đang làm · 3 chờ duyệt</div>
+            </div>
+            <div class="kpi">
+              <div class="k-icon ki-red"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
+              <div class="k-label">Task quá hạn</div><div class="k-num" style="color:var(--red)">3</div><div class="k-trend">AI đã nhắc &amp; escalate</div>
+            </div>
+            <div class="kpi">
+              <div class="k-icon ki-amber"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+              <div class="k-label">Thời gian còn lại</div><div class="k-num">24<span style="font-size:15px"> ngày</span></div><div class="k-trend">Deadline 28/08</div>
+            </div>
+          </div>
+
+          <div class="ai-panel">
+            <div class="card-head">
+              <h3>&#10022; Theo dõi deadline dự án</h3>
+              <span class="badge b-amber">3 task cần cập nhật</span>
+            </div>
+            <div class="insight">
+              <div class="i-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>
+              <div>
+                <div class="i-text"><b>Cần theo dõi:</b> module thanh toán (VNPay) đã quá hạn 3 ngày và chưa cập nhật từ 01/08. Quốc Bảo đã nhận một email reminder; lần nhắc tiếp theo được xếp lúc 14:00 hôm nay theo policy của dự án.</div>
+                <div class="i-actions">
+                  <button class="btn btn-ai sm" onclick="toast('Đã gửi lời nhắc cho Quốc Bảo','ai')">Nhắc ngay</button>
+                  <button class="btn btn-ghost sm" onclick="go('ai')">Xem lịch sử nhắc</button>
+                  <button class="btn btn-ghost sm" onclick="toast('Đã tạm hoãn lời nhắc đến 14:00')">Giữ lịch 14:00</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-head"><h3>Mốc triển khai (milestones)</h3><span class="badge b-gray">5 mốc · xong 2</span></div>
+            <div class="mstones">
+              <div class="ms done"><div class="ms-dot"></div><div class="ms-name">Khảo sát</div><div class="ms-date">xong 20/06</div></div>
+              <div class="ms done"><div class="ms-dot"></div><div class="ms-name">Thiết kế UI</div><div class="ms-date">xong 15/07</div></div>
+              <div class="ms now"><div class="ms-dot"></div><div class="ms-name">Phát triển</div><div class="ms-date">68% · → 20/08</div></div>
+              <div class="ms"><div class="ms-dot"></div><div class="ms-name">Kiểm thử</div><div class="ms-date">21/08 → 26/08</div></div>
+              <div class="ms"><div class="ms-dot"></div><div class="ms-name">Go-live</div><div class="ms-date">28/08</div></div>
+            </div>
+          </div>
+
+          <div class="dash-grid">
+            <div class="card">
+              <div class="card-head"><h3>Task trong dự án</h3><button class="btn btn-ghost sm" onclick="go('tasks')">Mở Kanban</button></div>
+              <table class="log-table">
+                <thead><tr><th>Task</th><th>Người nhận</th><th>Ưu tiên</th><th>Hạn</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                  <tr><td>Tích hợp cổng thanh toán VNPay</td><td>Quốc Bảo</td><td><span class="badge b-p1">P1</span></td><td>01/08</td><td><span class="badge b-red">Quá hạn 3 ngày</span></td></tr>
+                  <tr><td>API giỏ hàng &amp; đơn hàng</td><td>Đức Anh</td><td><span class="badge b-p2">P2</span></td><td>10/08</td><td><span class="badge b-amber">Đang làm</span></td></tr>
+                  <tr><td>Trang chi tiết sản phẩm</td><td>Quốc Bảo</td><td><span class="badge b-p2">P2</span></td><td>06/08</td><td><span class="badge b-amber">Đang làm</span></td></tr>
+                  <tr><td>Tối ưu tốc độ tải trang</td><td>Đức Anh</td><td><span class="badge b-p3">P3</span></td><td>12/08</td><td><span class="badge b-ai">Đang theo dõi</span></td></tr>
+                  <tr><td>Viết nội dung 50 sản phẩm</td><td>Lan Anh</td><td><span class="badge b-p3">P3</span></td><td>30/07</td><td><span class="badge b-green">Hoàn thành</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Workload team dự án</h3><span class="badge b-ai">&#10022; Theo dõi</span></div>
+              <div style="padding:6px 0">
+                <div class="bar-row"><span class="b-name">Quốc Bảo</span><div class="b-track"><div class="b-fill" style="width:90%;background:var(--red)"></div></div><span class="b-val">90%</span></div>
+                <div class="bar-row"><span class="b-name">Đức Anh</span><div class="b-track"><div class="b-fill" style="width:65%"></div></div><span class="b-val">65%</span></div>
+                <div class="bar-row"><span class="b-name">Lan Anh</span><div class="b-track"><div class="b-fill" style="width:40%"></div></div><span class="b-val">40%</span></div>
+              </div>
+              <div class="hil-row"><div><b>&#10022; Theo dõi:</b> <span style="color:var(--text-2);font-size:12.5px">Quốc Bảo đang ở mức 90% và có 2 task gần hạn; hệ thống sẽ nhắc theo policy.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: CALENDAR ====== -->
+      <section class="screen" id="screen-calendar">
+        <div class="page-head">
+          <div><h1>Lịch</h1><div class="sub">Đồng bộ 2 chiều với Google Calendar · Deadline tự động lên lịch</div></div>
+          <div class="actions"><button class="btn btn-ghost">‹</button><button class="btn btn-ghost">Tháng 8/2026</button><button class="btn btn-ghost">›</button></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Tuần 03/08 – 09/08</h3><span class="badge b-ai">&#10022; Đã xếp 4 lời nhắc trong tuần</span></div>
+          <div>
+            <div class="dl-item"><div class="dl-date"><div class="d">04</div><div class="m">T3</div></div><div class="dl-info"><div class="t">Chốt hợp đồng Minh Phát</div><div class="s">17:00 · Lan Anh · AI nhắc trước 2g</div></div><span class="badge b-p1">P1</span></div>
+            <div class="dl-item"><div class="dl-date"><div class="d">05</div><div class="m">T4</div></div><div class="dl-info"><div class="t">Demo app quản lý kho v2</div><div class="s">14:00 · Quốc Bảo · AI nhắc trước 1 ngày</div></div><span class="badge b-p2">P2</span></div>
+            <div class="dl-item"><div class="dl-date"><div class="d">07</div><div class="m">T6</div></div><div class="dl-info"><div class="t">Cập nhật báo cáo tuần (lặp hàng tuần)</div><div class="s">09:00 · Minh Nguyễn · nhắc tự động</div></div><span class="badge b-ai">&#10022; Nhắc</span></div>
+            <div class="dl-item"><div class="dl-date"><div class="d">09</div><div class="m">CN</div></div><div class="dl-info"><div class="t">Không có deadline</div><div class="s">Không xếp reminder trong quiet hours</div></div><span class="badge b-green">Trống</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: CHAT ====== -->
+      <section class="screen flex-screen" id="screen-chat">
+        <div class="chat-wrap">
+          <aside class="chan-list">
+            <div class="chan-search"><div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input placeholder="Tìm cuộc trò chuyện">
+            </div></div>
+            <div class="chan-scroll">
+              <div class="chan-label">Kênh phòng ban</div>
+              <button class="chan active"><span class="hash">#</span><span><div class="c-name">phòng-kinh-doanh</div><div class="c-sub">MN: Đã giao task “slide họp G7”...</div></span><span class="unread">3</span></button>
+              <button class="chan" onclick="toast('Chuyển kênh (demo)')"><span class="hash">#</span><span><div class="c-name">phòng-kỹ-thuật</div><div class="c-sub">QB: Build v2 đã xong</div></span><span class="unread">2</span></button>
+              <button class="chan" onclick="toast('Chuyển kênh (demo)')"><span class="hash">#</span><span><div class="c-name">phòng-nhân-sự</div><div class="c-sub">TH: Lịch phỏng vấn chiều nay</div></span></button>
+              <button class="chan" onclick="toast('Chuyển kênh (demo)')"><span class="hash">#</span><span><div class="c-name">toàn-công-ty</div><div class="c-sub">Thông báo nghỉ lễ</div></span></button>
+              <div class="chan-label">Trợ lý</div>
+              <button class="chan" onclick="toast('Chat riêng với AI (demo)')"><span class="av sm av-ai">AI</span><span><div class="c-name">AI Assistant</div><div class="c-sub">Tạo task nháp &amp; báo cáo nháp</div></span><span class="badge b-ai">&#10022;</span></button>
+              <div class="chan-label">Tin nhắn trực tiếp</div>
+              <button class="chan" onclick="toast('Chat với Lan Anh (demo)')"><span class="av sm" style="background:#EC4899">LA</span><span><div class="c-name">Lan Anh</div><div class="c-sub">Đang hoạt động</div></span></button>
+              <button class="chan" onclick="toast('Chat với Quốc Bảo (demo)')"><span class="av sm" style="background:#F59E0B">QB</span><span><div class="c-name">Quốc Bảo</div><div class="c-sub">Online 5' trước</div></span></button>
+            </div>
+          </aside>
+          <div class="chat-main">
+            <div class="chat-head">
+              <span class="hash" style="width:32px;height:32px;border-radius:9px;background:var(--primary-light);color:var(--primary);display:grid;place-items:center;font-weight:800">#</span>
+              <div><div class="h-name">phòng-kinh-doanh</div><div class="h-sub">12 thành viên · Kênh nội bộ phòng Kinh doanh</div></div>
+              <div class="members">
+                <div class="av-stack">
+                  <div class="av sm" style="background:#0EA5E9">MN</div>
+                  <div class="av sm" style="background:#EC4899">LA</div>
+                  <div class="av sm" style="background:#F59E0B">QB</div>
+                  <div class="av sm av-ai">AI</div>
+                </div>
+              </div>
+            </div>
+            <div class="msgs" id="msgs">
+              <div class="msg">
+                <div class="av" style="background:#EC4899">LA</div>
+                <div class="m-body">
+                  <div class="m-head"><span class="m-name">Lan Anh</span><span class="m-time">09:12</span></div>
+                  <div class="m-text">Anh Minh ơi, khách Hoàng Gia cần báo giá gấp trước thứ 6. Em đang bận chốt Minh Phát, ai phụ em với ạ?</div>
+                </div>
+              </div>
+              <div class="msg mine">
+                <div class="av" style="background:#0EA5E9">MN</div>
+                <div class="m-body">
+                  <div class="m-head"><span class="m-time">09:15</span><span class="m-name">Minh Nguyễn</span></div>
+                  <div class="m-text">@AI tạo task “Gửi báo giá Hoàng Gia”, giao Quốc Bảo hỗ trợ, deadline 17:00 thứ 6, nhắc trước 1 ngày và 2 giờ.</div>
+                </div>
+              </div>
+              <div class="msg from-ai">
+                <div class="av av-ai">AI</div>
+                <div class="m-body">
+                  <div class="m-head"><span class="m-name">AI Assistant</span><span class="badge b-ai">&#10022; AI</span><span class="m-time">09:15</span></div>
+                  <div class="m-text">
+                    Đã tạo task nháp từ yêu cầu của anh. Task chỉ có hiệu lực sau khi được duyệt:
+                    <div class="ai-task-card">
+                      <div class="at-title">Gửi báo giá khách Hoàng Gia <span class="badge b-p2">P2</span></div>
+                      <div class="at-row">&#128100; Người nhận: <b>Quốc Bảo</b> · Người giao: Minh Nguyễn</div>
+                      <div class="at-row">&#9202; Deadline: 17:00 · Thứ 6, 07/08/2026</div>
+                      <div class="at-row">&#128276; Nhắc lịch: trước 1 ngày + trước 2 giờ</div>
+                      <div class="at-actions">
+                        <button class="btn btn-ai sm" onclick="approveTask(this)">&#10003; Duyệt &amp; tạo task</button>
+                        <button class="btn btn-ghost sm" onclick="toast('Mở chỉnh sửa task nháp (demo)')">Chỉnh sửa</button>
+                        <button class="btn btn-ghost sm" onclick="toast('Đã từ chối task nháp')">Từ chối</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="msg">
+                <div class="av" style="background:#F59E0B">QB</div>
+                <div class="m-body">
+                  <div class="m-head"><span class="m-name">Quốc Bảo</span><span class="m-time">09:16</span></div>
+                  <div class="m-text">Ok anh, em nhận. Hệ thống nhắc giúp em trước 2 tiếng nhé &#128521;</div>
+                </div>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="hint">Gõ <b>@AI tạo task...</b> để nhận task nháp · AI chỉ đọc lệnh và ngữ cảnh được phép</div>
+              <div class="box">
+                <input id="chatInput" placeholder="Nhắn tin cho #phòng-kinh-doanh..." onkeydown="if(event.key==='Enter')sendMsg()">
+                <button class="send-btn" onclick="sendMsg()" title="Gửi">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: FOLLOW-UP & REMINDERS ====== -->
+      <section class="screen" id="screen-ai">
+        <div class="page-head">
+          <div><h1>AI &amp; nhắc việc</h1><div class="sub">Quản lý theo dõi, task/report draft, reminder policy và audit log</div></div>
+        </div>
+        <div class="ai-grid">
+          <div class="agent-card">
+            <div class="a-top"><div class="av lg av-ai">TD</div><div><div class="a-name">Theo dõi deadline</div><span class="badge b-green">Đang bật</span></div></div>
+            <div class="a-desc">Phát hiện task sắp hạn, quá hạn hoặc lâu chưa cập nhật trong đúng tổ chức.</div>
+            <div class="a-foot"><span class="a-stat">34 task đang theo dõi</span><div class="toggle on" onclick="toggleAI(this,'Theo dõi deadline')"></div></div>
+          </div>
+          <div class="agent-card">
+            <div class="a-top"><div class="av lg av-ai">CN</div><div><div class="a-name">Cá nhân hóa reminder</div><span class="badge b-green">Đang bật</span></div></div>
+            <div class="a-desc">Điều chỉnh câu chữ và thời điểm nhắc trong policy, quiet hours và giới hạn tần suất.</div>
+            <div class="a-foot"><span class="a-stat">96 lời nhắc / tuần</span><div class="toggle on" onclick="toggleAI(this,'Cá nhân hóa reminder')"></div></div>
+          </div>
+          <div class="agent-card">
+            <div class="a-top"><div class="av lg av-ai">TK</div><div><div class="a-name">AI Task từ chat</div><span class="badge b-green">Đang bật</span></div></div>
+            <div class="a-desc">Chuyển lệnh @AI thành task nháp; người có quyền phải duyệt trước khi task có hiệu lực.</div>
+            <div class="a-foot"><span class="a-stat">12 task nháp / tuần</span><div class="toggle on" onclick="toggleAI(this,'AI Task từ chat')"></div></div>
+          </div>
+          <div class="agent-card">
+            <div class="a-top"><div class="av lg av-ai">BC</div><div><div class="a-name">AI Báo cáo</div><span class="badge b-green">Đang bật</span></div></div>
+            <div class="a-desc">Soạn báo cáo nháp có liên kết nguồn; Manager chỉnh sửa và duyệt trước khi gửi.</div>
+            <div class="a-foot"><span class="a-stat">4 báo cáo nháp / tuần</span><div class="toggle on" onclick="toggleAI(this,'AI Báo cáo')"></div></div>
+          </div>
+          <div class="agent-card">
+            <div class="a-top"><div class="av lg av-ai">RF</div><div><div class="a-name">Rule fallback</div><span class="badge b-green">Đang bật</span></div></div>
+            <div class="a-desc">Bảo đảm reminder 24 giờ, 1 giờ và quá hạn vẫn chạy khi dịch vụ AI không khả dụng.</div>
+            <div class="a-foot"><span class="a-stat">Không phụ thuộc LLM</span><div class="toggle on" onclick="toggleAI(this,'Rule fallback')"></div></div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head"><h3>Nhật ký AI &amp; reminder</h3><span class="badge b-gray">Append-only</span></div>
+            <table class="log-table">
+              <thead><tr><th>Hành động</th><th>Kênh</th><th>Thời gian</th><th>Trạng thái</th></tr></thead>
+              <tbody>
+                <tr><td>Tạo task nháp “Gửi báo giá Hoàng Gia” từ chat</td><td>AI Task</td><td>09:15 · hôm nay</td><td><span class="badge b-amber">Chờ duyệt</span></td></tr>
+                <tr><td>Soạn báo cáo tuần phòng Kinh doanh</td><td>AI Báo cáo</td><td>08:00 · hôm nay</td><td><span class="badge b-amber">Chờ duyệt</span></td></tr>
+                <tr><td>Nhắc Lan Anh deadline “Báo giá Hoàng Gia”</td><td>Email</td><td>08:30 · hôm nay</td><td><span class="badge b-green">Đã gửi</span></td></tr>
+                <tr><td>Hủy reminder cũ sau khi đổi deadline KD-120</td><td>Hệ thống</td><td>17:02 · hôm qua</td><td><span class="badge b-green">Đã hủy</span></td></tr>
+                <tr><td>Retry email reminder task KD-101</td><td>Email</td><td>15:40 · hôm qua</td><td><span class="badge b-red">Thất bại lần 2</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Policy theo dõi</h3></div>
+            <div>
+              <div class="hil-row"><div><b>Cá nhân hóa lời nhắc</b><div class="h-desc">AI chỉ điều chỉnh trong policy của tổ chức</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+              <div class="hil-row"><div><b>Nhắc lịch tự động</b><div class="h-desc">Tự gửi in-app/email và ghi audit log</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+              <div class="hil-row"><div><b>Rule fallback</b><div class="h-desc">Luôn chạy khi LLM timeout hoặc bị tắt</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+              <div class="hil-row"><div><b>Đọc lệnh @AI trong chat</b><div class="h-desc">Chỉ lệnh gọi đích danh và tối đa 20 tin ngữ cảnh được phép</div></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+              <div class="hil-row"><div><b>Duyệt task/report draft</b><div class="h-desc">Luôn cần người có quyền duyệt trước khi có hiệu lực</div></div><div class="toggle on" onclick="toast('Quy tắc này luôn được bật')"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: REPORTS ====== -->
+      <section class="screen" id="screen-reports">
+        <div class="page-head">
+          <div><h1>Báo cáo</h1><div class="sub">Tuần 31 · 03/08 – 09/08/2026</div></div>
+          <div class="actions"><button class="btn btn-ai" onclick="draftReport()">&#10022; AI soạn báo cáo</button><button class="btn btn-ghost" onclick="toast('Đã xuất dữ liệu báo cáo (demo)')">Xuất dữ liệu</button></div>
+        </div>
+        <div class="ai-panel" id="reportDraft">
+          <div class="card-head">
+            <h3>&#10022; Báo cáo tuần — bản nháp AI</h3>
+            <span class="badge b-amber">Chờ Manager duyệt</span>
+          </div>
+          <div class="insight">
+            <div class="i-icon">&#10022;</div>
+            <div>
+              <div class="i-text"><b>Tóm tắt:</b> Phòng Kinh doanh hoàn thành đúng hạn 88%. Lan Anh đang có 6 task, trong đó “Gửi báo giá Hoàng Gia” có nguy cơ trễ. Tuần này hoàn thành 21/24 task. <span class="badge b-gray">Nguồn: 24 task · 3 dự án</span></div>
+              <div class="i-actions">
+                <button class="btn btn-ai sm" onclick="approveReport(this)">&#10003; Duyệt &amp; gửi</button>
+                <button class="btn btn-ghost sm" onclick="toast('Mở trình chỉnh sửa báo cáo nháp (demo)')">Chỉnh sửa</button>
+                <button class="btn btn-ghost sm" onclick="toast('Đã từ chối báo cáo nháp')">Từ chối</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="rep-grid">
+          <div class="card">
+            <div class="card-head"><h3>Tỷ lệ hoàn thành đúng hạn theo phòng</h3></div>
+            <div style="padding:6px 0 12px">
+              <div class="bar-row"><span class="b-name">Kinh doanh</span><div class="b-track"><div class="b-fill" style="width:88%"></div></div><span class="b-val">88%</span></div>
+              <div class="bar-row"><span class="b-name">Kỹ thuật</span><div class="b-track"><div class="b-fill" style="width:92%"></div></div><span class="b-val">92%</span></div>
+              <div class="bar-row"><span class="b-name">Nhân sự</span><div class="b-track"><div class="b-fill" style="width:76%"></div></div><span class="b-val">76%</span></div>
+              <div class="bar-row"><span class="b-name">Marketing</span><div class="b-track"><div class="b-fill" style="width:81%"></div></div><span class="b-val">81%</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Workload hiện tại</h3><span class="badge b-gray">Tổng hợp theo task</span></div>
+            <div style="padding:6px 0 12px">
+              <div class="bar-row"><span class="b-name">Lan Anh</span><div class="b-track"><div class="b-fill" style="width:95%;background:var(--red)"></div></div><span class="b-val">6 task</span></div>
+              <div class="bar-row"><span class="b-name">Quốc Bảo</span><div class="b-track"><div class="b-fill" style="width:35%"></div></div><span class="b-val">2 task</span></div>
+              <div class="bar-row"><span class="b-name">Thu Hà</span><div class="b-track"><div class="b-fill" style="width:52%"></div></div><span class="b-val">3 task</span></div>
+              <div class="bar-row"><span class="b-name">Minh Nguyễn</span><div class="b-track"><div class="b-fill" style="width:70%"></div></div><span class="b-val">4 task</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SCREEN: SETTINGS (placeholder) ====== -->
+      <section class="screen" id="screen-settings">
+        <div class="page-head"><div><h1>Cài đặt</h1><div class="sub">Quản lý tổ chức &amp; tích hợp</div></div></div>
+        <div class="rep-grid">
+          <div class="card">
+            <div class="card-head"><h3>Phòng ban</h3><button class="btn btn-ghost sm">+ Thêm</button></div>
+            <div>
+              <div class="hil-row"><div><b>Kinh doanh</b><div class="h-desc">12 thành viên · Trưởng phòng: Minh Nguyễn</div></div><span class="badge b-gray">#phòng-kinh-doanh</span></div>
+              <div class="hil-row"><div><b>Kỹ thuật</b><div class="h-desc">8 thành viên · Trưởng phòng: Quốc Bảo</div></div><span class="badge b-gray">#phòng-kỹ-thuật</span></div>
+              <div class="hil-row"><div><b>Nhân sự</b><div class="h-desc">4 thành viên · Trưởng phòng: Thu Hà</div></div><span class="badge b-gray">#phòng-nhân-sự</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Tích hợp</h3></div>
+            <div>
+              <div class="hil-row"><div><b>Google Calendar</b><div class="h-desc">Đồng bộ deadline 2 chiều</div></div><span class="badge b-green">Đã kết nối</span></div>
+              <div class="hil-row"><div><b>Email (SMTP)</b><div class="h-desc">Gửi nhắc lịch qua email</div></div><span class="badge b-green">Đã kết nối</span></div>
+              <div class="hil-row"><div><b>Zalo OA</b><div class="h-desc">Nhắc lịch qua Zalo</div></div><button class="btn btn-ghost sm">Kết nối</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ============ MODAL TẠO TASK ============ -->
+<div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="mo-head">
+      <h2>Tạo công việc mới</h2>
+      <button class="x-btn" onclick="closeModal()">&#10005;</button>
+    </div>
+    <div class="mo-body">
+      <div class="field">
+        <label>Tiêu đề</label>
+        <input placeholder="Vd: Gửi báo giá khách Hoàng Gia" id="taskTitle">
+      </div>
+      <div class="ai-suggest">
+        <div class="s-icon">&#10022;</div>
+        <div>
+          <div class="s-text"><b>Lịch nhắc đề xuất:</b> trước deadline 1 ngày và 2 giờ, có tính đến quiet hours của người nhận. AI chỉ theo dõi và nhắc việc, không chọn người nhận.</div>
+          <div class="s-actions">
+            <button class="btn btn-ai sm" onclick="applyReminderSuggest()">Dùng lịch đề xuất</button>
+            <button class="btn btn-ghost sm" onclick="go('ai');closeModal()">Mở cấu hình nhắc</button>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Dự án</label>
+        <select><option selected>Không thuộc dự án</option><option>Website bán hàng Tân Phú</option><option>App quản lý kho v2</option><option>Chiến dịch marketing Q3</option><option>Tuyển dụng &amp; onboarding Q3</option></select>
+      </div>
+      <div class="field">
+        <label>Giao cho</label>
+        <div class="chip-select" id="assigneeChips">
+          <button class="chip" onclick="selChip(this)"><span class="av sm" style="background:#EC4899;width:22px;height:22px;font-size:9px">LA</span>Lan Anh</button>
+          <button class="chip" onclick="selChip(this)"><span class="av sm" style="background:#F59E0B;width:22px;height:22px;font-size:9px">QB</span>Quốc Bảo</button>
+          <button class="chip" onclick="selChip(this)"><span class="av sm" style="background:#10B981;width:22px;height:22px;font-size:9px">TH</span>Thu Hà</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Deadline</label><input type="datetime-local" value="2026-08-07T17:00"></div>
+        <div class="field"><label>Độ ưu tiên</label>
+          <select><option>P1 — Khẩn cấp</option><option selected>P2 — Cao</option><option>P3 — Trung bình</option><option>P4 — Thấp</option></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Nhắc lịch</label>
+        <select><option>&#10022; Theo policy cá nhân (khuyên dùng)</option><option>Trước 1 ngày + 1 giờ</option><option>Chỉ khi quá hạn</option><option>Tắt nhắc</option></select>
+      </div>
+      <div class="field"><label>Mô tả</label><textarea placeholder="Chi tiết, checklist, link tài liệu..."></textarea></div>
+    </div>
+    <div class="mo-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Huỷ</button>
+      <button class="btn btn-primary" onclick="createTask()">Tạo &amp; giao việc</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL TẠO DỰ ÁN ============ -->
+<div class="modal-back" id="projModalBack" onclick="if(event.target===this)closeProjModal()">
+  <div class="modal">
+    <div class="mo-head">
+      <h2>Tạo dự án mới</h2>
+      <button class="x-btn" onclick="closeProjModal()">&#10005;</button>
+    </div>
+    <div class="mo-body">
+      <div class="field">
+        <label>Tên dự án</label>
+        <input placeholder="Vd: Website bán hàng Tân Phú">
+      </div>
+      <div class="ai-suggest">
+        <div class="s-icon">&#128197;</div>
+        <div>
+          <div class="s-text"><b>Lưu ý kế hoạch:</b> Phòng Kỹ thuật đang chạy 2 dự án đến 28/08. Hãy kiểm tra workload và milestone trước khi xác nhận ngày bắt đầu.</div>
+          <div class="s-actions">
+            <button class="btn btn-ghost sm" onclick="toast('Đang mở workload phòng Kỹ thuật (demo)')">Xem workload</button>
+          </div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Phòng ban phụ trách</label>
+          <select><option>Kỹ thuật</option><option>Kinh doanh</option><option>Marketing</option><option>Nhân sự</option></select>
+        </div>
+        <div class="field"><label>Quản lý dự án</label>
+          <select><option>Quốc Bảo</option><option>Minh Nguyễn</option><option>Lan Anh</option><option>Thu Hà</option></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Ngày bắt đầu</label><input type="date" value="2026-08-10"></div>
+        <div class="field"><label>Deadline</label><input type="date" value="2026-09-30"></div>
+      </div>
+      <div class="field"><label>Mô tả mục tiêu</label><textarea placeholder="Mục tiêu, phạm vi, KPI của dự án..."></textarea></div>
+    </div>
+    <div class="mo-foot">
+      <button class="btn btn-ghost" onclick="closeProjModal()">Huỷ</button>
+      <button class="btn btn-primary" onclick="createProject()">Tạo dự án</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/app.js"></script>
+</body>
+</html>
