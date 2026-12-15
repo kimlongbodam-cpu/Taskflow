@@ -14,7 +14,7 @@ Chạy **miễn phí** trên Cloudflare: một Worker phục vụ cả giao di�
 | **Tất cả task** | Kanban (kéo thả đổi trạng thái) hoặc danh sách sắp theo hạn; lọc theo người, dự án, từ khóa; ẩn task đã xong |
 | **Chi tiết task** | Người làm, hạn chót, độ ưu tiên, dự án, **checklist** (tiến độ tự tính), nhãn, bình luận có `@Tên`, file đính kèm (≤ 8MB) |
 | **Dự án** | Nhóm task theo dự án, tiến độ = số task xong, số task quá hạn |
-| **Thành viên & cài đặt** | Mời thành viên (tạo mật khẩu tạm), đổi vai trò, khóa tài khoản |
+| **Thành viên & cài đặt** | Mời thành viên (tạo mật khẩu tạm), đổi vai trò, khóa tài khoản; Admin tạo **API key** để hệ thống khác đẩy task vào |
 | **Thông báo** | Chuông trên thanh trên: được giao việc, sắp đến hạn (< 24 giờ), quá hạn (nhắc mỗi ngày), được nhắc tên, bình luận mới, task chờ duyệt/đã xong |
 
 Trạng thái task: **Cần làm → Đang làm → Chờ duyệt → Hoàn thành** (chuyển tự do).
@@ -27,7 +27,7 @@ Trạng thái task: **Cần làm → Đang làm → Chờ duyệt → Hoàn thà
 | Xóa task | chỉ task mình tạo | ✓ | ✓ |
 | Tạo / sửa / xóa dự án | | ✓ | ✓ |
 | Mời thành viên | | ✓ (không mời Admin) | ✓ |
-| Đổi vai trò, khóa thành viên, sửa thông tin team | | | ✓ |
+| Đổi vai trò, khóa thành viên, sửa thông tin team, tạo/thu hồi API key | | | ✓ |
 
 ## Chạy trên máy
 
@@ -114,16 +114,17 @@ Không chạy `npm run seed -- --remote` trên bản thật: dữ liệu mẫu d
 ```text
 backend/
   wrangler.jsonc             cấu hình Worker: file tĩnh, D1, R2, cron
-  migrations/0001_init.sql   schema D1
+  migrations/                schema D1 (0001 khởi tạo, 0002 API key + externalId)
   src/
     index.ts                 app Hono: middleware, gắn route, xử lý lỗi, handler cron
     auth.ts                  mật khẩu (PBKDF2), JWT, middleware đăng nhập / thành viên team
     http.ts                  định dạng phản hồi + lỗi, kiểm tra dữ liệu đầu vào
     notify.ts                tạo thông báo, quét task sắp/quá hạn, dọn dữ liệu cũ
     tasks-common.ts          truy vấn + định dạng task dùng chung
-    routes/                  auth, org (me/team/thành viên), projects, tasks, task-extras, notifications
+    routes/                  auth, org (me/team/thành viên), projects, tasks, task-extras, notifications,
+                             api-keys, import (đẩy task hàng loạt)
   scripts/                   seed dữ liệu mẫu, create-admin
-  test/api.test.ts           test tích hợp
+  test/                      test tích hợp (api.test.ts, import.test.ts)
 frontend/src/
   app/                       route Next.js (dashboard, tasks, projects, projects/detail?id=, settings, login)
   features/                  màn hình theo tính năng
@@ -134,6 +135,7 @@ frontend/src/
 ## API
 
 Tiền tố `/api/v1`. Gửi `Authorization: Bearer <accessToken>`; các route theo team cần thêm `X-Organization-Id`.
+Hệ thống khác thì dùng API key thay cho đăng nhập — xem [Đẩy dữ liệu qua API](#đẩy-dữ-liệu-qua-api).
 
 Thành công: `{ "data": ..., "meta": { "requestId": "..." } }`
 Lỗi: `{ "error": { "code", "message", "details?" }, "meta": { "requestId" } }` — `requestId` cũng có trong header `X-Request-Id`.
@@ -144,18 +146,87 @@ Lỗi: `{ "error": { "code", "message", "details?" }, "meta": { "requestId" } }`
 | Tài khoản & team | `GET /me`, `GET /organizations`, `GET/PATCH /organization` |
 | Thành viên | `GET/POST /members`, `PATCH /members/{userId}` |
 | Dự án | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` |
-| Task | `GET /tasks?status=&projectId=&assigneeId=&mine=true&search=`, `POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` (PATCH cần `version`) |
+| Task | `GET /tasks?status=&projectId=&assigneeId=&mine=true&search=&externalId=`, `POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` (PATCH cần `version`) |
 | Checklist | `POST /tasks/{id}/checklist`, `PATCH/DELETE /tasks/{id}/checklist/{itemId}` |
 | Nhãn | `GET/POST /tasks/meta/labels`, `POST /tasks/{id}/labels` |
 | Bình luận | `GET/POST /tasks/{id}/comments` |
 | File | `GET/POST /tasks/{id}/attachments`, `DELETE /tasks/{id}/attachments/{aid}`, `GET /tasks/attachments/{aid}/download` |
 | Thông báo | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
+| Import | `POST /import/tasks` |
+| API key (Admin, đăng nhập bằng tài khoản) | `GET/POST /api-keys`, `DELETE /api-keys/{id}` |
 | Sức khỏe | `GET /health` |
 
 Mã lỗi thường gặp: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `RATE_LIMITED` (sai mật khẩu 10 lần/15 phút),
 `REFRESH_TOKEN_REVOKED`, `ORGANIZATION_REQUIRED`, `ORGANIZATION_ACCESS_DENIED`, `ROLE_REQUIRED`, `TASK_NOT_FOUND`,
 `TASK_VERSION_CONFLICT` (người khác vừa sửa — tải lại), `INVALID_ASSIGNEE`, `INVALID_PROJECT`, `LAST_ADMIN`, `MEMBER_EXISTS`,
-`FILE_TOO_LARGE`, `ATTACHMENTS_DISABLED`, `INTERNAL_ERROR`.
+`FILE_TOO_LARGE`, `ATTACHMENTS_DISABLED`, `INVALID_API_KEY`, `API_KEY_NOT_ALLOWED`, `API_KEY_LIMIT`, `API_KEY_NOT_FOUND`,
+`IMPORT_INVALID`, `INTERNAL_ERROR`.
+
+### Đẩy dữ liệu qua API
+
+Dùng khi muốn đưa task từ chỗ khác vào (Google Sheet, Excel, Jira, script nội bộ, n8n/Zapier…).
+
+**1. Tạo API key.** Admin vào **Thành viên & cài đặt → API key**, đặt tên rồi bấm **Tạo key**. Key dạng `tfk_…`
+chỉ hiện **một lần** — chép và cất ở chỗ an toàn (biến môi trường, secret của n8n…). Server chỉ lưu SHA-256 của key.
+
+- Key gắn với một team và mang quyền của Admin đã tạo nó; không cần gửi `X-Organization-Id`.
+- Gửi key bằng header `X-Api-Key: tfk_…` (hoặc `Authorization: Bearer tfk_…`).
+- Key dùng được cho mọi API về dự án, task, checklist, nhãn, bình luận, thông báo; **không** dùng được để quản lý
+  thành viên, sửa thông tin team hay tạo key khác (`API_KEY_NOT_ALLOWED`).
+- Key hết hiệu lực khi bị thu hồi, hoặc khi người tạo bị khóa / không còn trong team. Tối đa 20 key đang dùng mỗi team.
+
+**2. Đẩy task hàng loạt** — `POST /api/v1/import/tasks`, tối đa 100 task mỗi lần:
+
+```bash
+curl -X POST https://teamflow.<tên-tài-khoản>.workers.dev/api/v1/import/tasks \
+  -H "X-Api-Key: $TEAMFLOW_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "createMissingProjects": true,
+    "tasks": [
+      {
+        "externalId": "sheet-row-12",
+        "title": "Gửi báo giá cho khách A",
+        "description": "Theo email ngày 10/12",
+        "status": "NEW",
+        "priority": "P2",
+        "dueAt": "2026-12-20T10:00:00+07:00",
+        "project": "Kinh doanh",
+        "assignees": ["chi@congty.vn"],
+        "labels": ["Khách hàng"],
+        "checklist": ["Lấy giá từ kho", { "title": "Sếp duyệt", "done": false }]
+      }
+    ]
+  }'
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `title` | Bắt buộc, ≤ 300 ký tự |
+| `externalId` | Mã của task bên hệ thống nguồn (≤ 200 ký tự). Gửi lại cùng mã ⇒ **cập nhật** task cũ, không tạo trùng — script đồng bộ cứ việc đẩy lại toàn bộ |
+| `status` | `NEW` · `DOING` · `REVIEW` · `DONE` (mặc định `NEW`) |
+| `priority` | `P1` (gấp nhất) … `P4` (mặc định `P3`) |
+| `dueAt` | Thời điểm ISO 8601; `null` để xóa hạn |
+| `project` | Tên dự án (không phân biệt hoa thường); `null` để bỏ khỏi dự án |
+| `assignees` | Email thành viên đang hoạt động trong team (≤ 20). Người mới được giao sẽ nhận thông báo |
+| `labels` | Tên nhãn (≤ 20); nhãn chưa có sẽ được tạo, trừ khi gửi `"createMissingLabels": false` |
+| `checklist` | ≤ 50 mục, mỗi mục là chuỗi hoặc `{ "title", "done" }` |
+| `createMissingProjects` | (cấp request) `true` để tạo dự án chưa có — chỉ Quản lý/Admin; mặc định báo lỗi |
+
+Khi cập nhật theo `externalId`, trường nào **không gửi** thì giữ nguyên. `assignees` và `labels` được thay bằng danh sách
+mới; `checklist` được **gộp theo tiêu đề**: mục đã có thì cập nhật `done` (nếu gửi), mục mới thêm vào cuối, mục người
+dùng tự thêm trong app không bị xóa.
+
+Kết quả:
+
+```json
+{ "data": { "created": 1, "updated": 0, "unchanged": 0, "createdProjects": ["Kinh doanh"], "createdLabels": [],
+  "items": [{ "index": 0, "externalId": "sheet-row-12", "id": "…", "number": 42, "action": "created" }] } }
+```
+
+**Tất cả hoặc không gì cả:** nếu có task sai (thiếu tiêu đề, email không thuộc team, dự án chưa có…), API trả 400
+`IMPORT_INVALID` kèm danh sách lỗi `details: [{ "index", "externalId", "message" }]` và không lưu task nào — sửa rồi gửi lại.
+
+Lấy lại task theo mã nguồn: `GET /api/v1/tasks?externalId=sheet-row-12`.
 
 ### Bảo mật đã có
 
@@ -164,6 +235,7 @@ Mã lỗi thường gặp: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `INVALID_CREDE
 - Giới hạn đăng nhập sai (lưu trong D1); mọi truy vấn lọc theo team; người ngoài team nhận 403/404.
 - File tải lên lưu trong R2 bằng khóa ngẫu nhiên; khi tải về luôn là `attachment`, loại nguy hiểm (HTML, SVG…) trả về `application/octet-stream`.
 - Mời một email đã có tài khoản không đổi được tên của người đó.
+- API key sinh ngẫu nhiên 40 ký tự, chỉ lưu SHA-256; thu hồi có hiệu lực ngay; key không thể tự tạo key hay đổi quyền.
 - Giao diện và API cùng một domain HTTPS của Cloudflare, nên mặc định không mở CORS.
 
 Giới hạn cần biết của gói Free: mỗi request chỉ được ~10 ms CPU, nên PBKDF2 dùng 30.000 vòng (thấp hơn khuyến nghị

@@ -49,11 +49,12 @@ export interface TaskRow {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  external_id: string | null;
 }
 
 export const TASK_SELECT = `SELECT t.id, t.organization_id, t.number, t.title, t.description, t.status, t.priority,
     t.progress, t.due_at, t.version, t.project_id, p.name AS project_name,
-    t.creator_id, c.name AS creator_name, t.completed_at, t.created_at, t.updated_at
+    t.creator_id, c.name AS creator_name, t.completed_at, t.created_at, t.updated_at, t.external_id
   FROM tasks t
   JOIN users c ON c.id = t.creator_id
   LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL
@@ -213,6 +214,7 @@ export async function present(db: D1Database, rows: TaskRow[], withDetails: bool
       id: r.id,
       organizationId: r.organization_id,
       number: r.number,
+      externalId: r.external_id,
       title: r.title,
       description: r.description,
       status: r.status,

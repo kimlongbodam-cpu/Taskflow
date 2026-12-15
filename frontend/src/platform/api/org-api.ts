@@ -61,3 +61,30 @@ export async function updateMember(
     body,
   });
 }
+
+export interface ApiKeyInfo {
+  id: string;
+  name: string;
+  /** First characters of the key, to recognise it (the key itself is never shown again). */
+  prefix: string;
+  createdBy: { id: string; name: string } | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export async function fetchApiKeys() {
+  return apiRequest<ApiKeyInfo[]>("/api-keys", { method: "GET" });
+}
+
+/** Creates a key; `key` is returned only in this response. */
+export async function createApiKey(name: string) {
+  return apiRequest<ApiKeyInfo & { key: string }>("/api-keys", {
+    method: "POST",
+    body: { name },
+  });
+}
+
+export async function revokeApiKey(id: string) {
+  return apiRequest<unknown>(`/api-keys/${id}`, { method: "DELETE" });
+}

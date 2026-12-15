@@ -81,15 +81,17 @@ export const taskRoutes = new Hono<AppEnv>()
     const assignee = queryBool(c, "mine") ? c.get("user").id : (queryUuid(c, "assigneeId") ?? null);
     const search = searchPattern(c.req.query("search")) ?? null;
     const limit = queryInt(c, "limit", 200, 1, 500);
+    const externalId = c.req.query("externalId") || null;
     const { results } = await c.env.DB.prepare(
       `${TASK_SELECT}
          AND (?2 IS NULL OR t.status = ?2)
          AND (?3 IS NULL OR t.project_id = ?3)
          AND (?4 IS NULL OR EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id = t.id AND a.user_id = ?4))
          AND (?5 IS NULL OR t.search_text LIKE ?5 ESCAPE '\\')
+         AND (?7 IS NULL OR t.external_id = ?7)
        ORDER BY t.created_at DESC, t.id DESC LIMIT ?6`,
     )
-      .bind(c.get("orgId"), status, projectId, assignee, search, limit)
+      .bind(c.get("orgId"), status, projectId, assignee, search, limit, externalId)
       .all<TaskRow>();
     return ok(c, { items: await present(c.env.DB, results, false) });
   })

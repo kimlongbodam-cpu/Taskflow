@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { hashPassword, requireAdmin, requireLead } from "../auth";
+import { hashPassword, requireAdmin, requireLead, requireSession } from "../auth";
 import { ROLES, type AppEnv, type Role } from "../env";
 import { AppError, newId, nowIso, ok, oneOf, pathId, readJson, requiredStr, requireText, str } from "../http";
 import { insertNotifications, isValidTimeZone } from "../notify";
@@ -66,6 +66,8 @@ function temporaryPassword(): string {
 /** Routes for the signed-in user, independent of any team. */
 export const meRoutes = new Hono<AppEnv>()
   .get("/me", async (c) => {
+    // A key must not reveal which other teams its creator belongs to.
+    requireSession(c);
     const user = c.get("user");
     const { results } = await c.env.DB.prepare(`${MEMBERSHIP_SELECT} ORDER BY m.joined_at`)
       .bind(user.id)
@@ -81,6 +83,7 @@ export const meRoutes = new Hono<AppEnv>()
     });
   })
   .get("/organizations", async (c) => {
+    requireSession(c);
     const { results } = await c.env.DB.prepare(
       `${MEMBERSHIP_SELECT} AND m.status = 'ACTIVE' AND o.status = 'ACTIVE' ORDER BY m.joined_at`,
     )
@@ -100,6 +103,7 @@ export const orgRoutes = new Hono<AppEnv>()
   .get("/organization", async (c) => ok(c, await orgInfo(c.env.DB, c.get("orgId"), c.get("role"))))
 
   .patch("/organization", async (c) => {
+    requireSession(c);
     requireAdmin(c);
     const body = await readJson(c);
     const rawName = str(body, "name");
@@ -126,6 +130,7 @@ export const orgRoutes = new Hono<AppEnv>()
   })
 
   .post("/members", async (c) => {
+    requireSession(c);
     requireLead(c);
     const body = await readJson(c);
     const email = requiredStr(body, "email").trim().toLowerCase();
@@ -188,6 +193,7 @@ export const orgRoutes = new Hono<AppEnv>()
   })
 
   .patch("/members/:userId", async (c) => {
+    requireSession(c);
     requireAdmin(c);
     const userId = pathId(c, "userId");
     const body = await readJson(c);

@@ -26,6 +26,8 @@ export type AppEnv = {
     user: AuthUser;
     orgId: string;
     role: Role;
+    /** Set when the request authenticated with a team API key instead of a session. */
+    apiKeyId: string | undefined;
   };
 };
 

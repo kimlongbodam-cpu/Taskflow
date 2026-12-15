@@ -7,7 +7,9 @@ import { config } from "./config";
 import type { AppEnv, Env } from "./env";
 import { AppError, errorResponse, ok } from "./http";
 import { cleanup, runReminders } from "./notify";
+import { apiKeyRoutes } from "./routes/api-keys";
 import { authRoutes } from "./routes/auth";
+import { importRoutes } from "./routes/import";
 import { notificationRoutes } from "./routes/notifications";
 import { meRoutes, orgRoutes } from "./routes/org";
 import { projectRoutes } from "./routes/projects";
@@ -26,7 +28,7 @@ api.route("/", authRoutes);
 
 const authed = requireUser(config);
 for (const path of ["/me", "/organizations"]) api.use(path, authed);
-for (const base of ["/organization", "/members", "/projects", "/tasks", "/notifications"]) {
+for (const base of ["/organization", "/members", "/projects", "/tasks", "/notifications", "/import", "/api-keys"]) {
   api.use(base, authed, requireOrg);
   api.use(`${base}/*`, authed, requireOrg);
 }
@@ -36,6 +38,8 @@ api.route("/", projectRoutes);
 api.route("/", taskExtraRoutes);
 api.route("/", taskRoutes);
 api.route("/", notificationRoutes);
+api.route("/", importRoutes);
+api.route("/", apiKeyRoutes);
 
 export const app = new Hono<AppEnv>();
 
@@ -57,7 +61,7 @@ app.use(
       return allowed && origin === allowed ? origin : null;
     },
     allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Authorization", "Content-Type", "Accept", "X-Organization-Id", "X-Request-Id", "Idempotency-Key"],
+    allowHeaders: ["Authorization", "Content-Type", "Accept", "X-Organization-Id", "X-Request-Id", "X-Api-Key", "Idempotency-Key"],
     exposeHeaders: ["X-Request-Id", "Content-Disposition"],
     credentials: true,
   }),

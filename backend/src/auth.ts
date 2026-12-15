@@ -112,13 +112,84 @@ export function requireAdmin(c: Context<AppEnv>) {
   }
 }
 
-/** Requires a valid access token for an active user; sets `user`. */
+/** Team API keys look like `tfk_<random>`; only their SHA-256 is stored. */
+export const API_KEY_PREFIX = "tfk_";
+
+export function generateApiKey(): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  // 248 = 4 × 62: rejecting bytes above it keeps every symbol equally likely.
+  const out: string[] = [];
+  while (out.length < 40) {
+    for (const b of crypto.getRandomValues(new Uint8Array(48))) {
+      if (b < 248 && out.length < 40) out.push(alphabet[b % 62]);
+    }
+  }
+  return API_KEY_PREFIX + out.join("");
+}
+
+/** `X-Api-Key: tfk_…` or `Authorization: Bearer <access token | tfk_…>`. */
+function readCredential(c: Context<AppEnv>): string | undefined {
+  const apiKey = c.req.header("x-api-key")?.trim();
+  if (apiKey) return apiKey;
+  const match = /^bearer\s+(.+)$/i.exec((c.req.header("authorization") ?? "").trim());
+  return match?.[1].trim() || undefined;
+}
+
+interface ApiKeyRow {
+  key_id: string;
+  organization_id: string;
+  role: Role;
+  id: string;
+  email: string;
+  name: string;
+  last_used_at: string | null;
+}
+
+const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000;
+
+/**
+ * Accepts a session access token or a team API key; sets `user` (for a key: the
+ * person who created it) and, for a key, also the team and role.
+ */
 export function requireUser(getConfig: (c: Context<AppEnv>) => Config): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const header = c.req.header("authorization") ?? "";
-    const match = /^bearer\s+(.+)$/i.exec(header.trim());
-    const token = match?.[1].trim();
+    const token = readCredential(c);
     if (!token) throw AppError.unauthorized("UNAUTHENTICATED", "Bạn cần đăng nhập để tiếp tục");
+
+    if (token.startsWith(API_KEY_PREFIX)) {
+      const db = c.env.DB;
+      const key = await db
+        .prepare(
+          `SELECT k.id AS key_id, k.organization_id, m.role, u.id, u.email, u.name, k.last_used_at
+           FROM api_keys k
+           JOIN users u ON u.id = k.created_by AND u.status = 'ACTIVE'
+           JOIN organization_members m ON m.organization_id = k.organization_id AND m.user_id = k.created_by AND m.status = 'ACTIVE'
+           JOIN organizations o ON o.id = k.organization_id AND o.status = 'ACTIVE'
+           WHERE k.key_hash = ? AND k.revoked_at IS NULL`,
+        )
+        .bind(await sha256Hex(token))
+        .first<ApiKeyRow>();
+      if (!key) throw AppError.unauthorized("INVALID_API_KEY", "API key không hợp lệ hoặc đã bị thu hồi");
+      c.set("user", { id: key.id, email: key.email, name: key.name });
+      c.set("orgId", key.organization_id);
+      c.set("role", key.role);
+      c.set("apiKeyId", key.key_id);
+      // Record usage at most hourly so busy integrations do not spend the D1 write quota.
+      const now = Date.now();
+      if (!key.last_used_at || Date.parse(key.last_used_at) < now - LAST_USED_RESOLUTION_MS) {
+        const touch = db
+          .prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?")
+          .bind(new Date(now).toISOString(), key.key_id)
+          .run();
+        try {
+          c.executionCtx.waitUntil(touch);
+        } catch {
+          await touch;
+        }
+      }
+      return next();
+    }
+
     const claims = await verifyToken(token, "access", getConfig(c));
     if (!claims) {
       throw AppError.unauthorized("UNAUTHENTICATED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn");
@@ -132,11 +203,25 @@ export function requireUser(getConfig: (c: Context<AppEnv>) => Config): Middlewa
   };
 }
 
-/** Requires `X-Organization-Id` naming an active team the user actively belongs to. */
+/** Account and team administration needs a signed-in person, not an API key. */
+export function requireSession(c: Context<AppEnv>) {
+  if (c.get("apiKeyId")) {
+    throw AppError.forbidden("API_KEY_NOT_ALLOWED", "Thao tác này cần đăng nhập, không dùng được API key");
+  }
+}
+
+/**
+ * Requires `X-Organization-Id` naming an active team the user actively belongs to.
+ * An API key already belongs to one team, so the header is optional with a key.
+ */
 export const requireOrg: MiddlewareHandler<AppEnv> = async (c, next) => {
   const raw = c.req.header("x-organization-id")?.trim();
-  if (!raw) throw AppError.badRequest("ORGANIZATION_REQUIRED", "Thiếu header X-Organization-Id");
   const denied = () => AppError.forbidden("ORGANIZATION_ACCESS_DENIED", "Bạn không có quyền truy cập tổ chức này");
+  if (c.get("apiKeyId")) {
+    if (raw && raw.toLowerCase() !== c.get("orgId")) throw denied();
+    return next();
+  }
+  if (!raw) throw AppError.badRequest("ORGANIZATION_REQUIRED", "Thiếu header X-Organization-Id");
   if (!isUuid(raw)) throw denied();
   const orgId = raw.toLowerCase();
   const row = await c.env.DB.prepare(

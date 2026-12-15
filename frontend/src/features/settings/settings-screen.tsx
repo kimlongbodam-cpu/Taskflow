@@ -9,6 +9,7 @@ import {
   updateMember,
 } from "@/platform/api/org-api";
 import { personFromUser } from "@/platform/tasks/map-task";
+import { ApiKeysPanel } from "@/features/settings/api-keys-panel";
 import type {
   MembershipStatusApi,
   OrganizationInfo,
@@ -341,6 +342,8 @@ export function SettingsScreen({
             </table>
           </div>
         </section>
+
+        {isAdmin ? <ApiKeysPanel onToast={onToast} /> : null}
       </div>
 
       {inviteOpen ? (
