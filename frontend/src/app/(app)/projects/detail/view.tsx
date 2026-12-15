@@ -4,11 +4,11 @@ import { ProjectDetailScreen } from "@/features/projects/project-detail-screen";
 import { useAuth } from "@/platform/auth/auth-provider";
 import { useWorkspace } from "@/shell/workspace-provider";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 
-export default function ProjectDetailPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+export function ProjectDetailView() {
+  const projectId = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const { role } = useAuth();
   const { projects, projectsLoading, tasks, members, openCreateTask, openEditTask, updateProject, deleteProject } = useWorkspace();

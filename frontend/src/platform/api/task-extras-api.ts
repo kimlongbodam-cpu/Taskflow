@@ -1,4 +1,4 @@
-import { apiRequest } from "@/platform/api/api-client";
+import { API_BASE_URL as API_BASE, apiRequest } from "@/platform/api/api-client";
 import { readSession } from "@/platform/auth/session";
 import type {
   TaskAttachment,
@@ -6,9 +6,6 @@ import type {
   TaskComment,
   TaskLabel,
 } from "@/platform/types";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
 export async function listLabels() {
   return apiRequest<TaskLabel[]>("/tasks/meta/labels", { method: "GET" });

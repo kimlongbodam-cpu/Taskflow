@@ -51,8 +51,11 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   _retried?: boolean;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+/**
+ * The Worker serves both the app and the API, so the API is same-origin by default.
+ * For `next dev`, point it at `wrangler dev` with NEXT_PUBLIC_API_BASE_URL (see .env.development).
+ */
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "/api/v1";
 
 let refreshPromise: Promise<TokenPair | null> | null = null;
 

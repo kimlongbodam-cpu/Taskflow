@@ -1,0 +1,6 @@
+# Chép thành .dev.vars để chạy `npm run dev`. Mỗi khóa >= 32 ký tự và hai khóa phải khác nhau.
+# Tạo khóa: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_ACCESS_SECRET=replace-with-at-least-32-characters-access
+JWT_REFRESH_SECRET=replace-with-at-least-32-characters-refresh
+# Khi chạy frontend bằng `next dev` ở cổng 3000:
+FRONTEND_ORIGIN=http://localhost:3000

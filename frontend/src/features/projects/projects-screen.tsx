@@ -83,11 +83,11 @@ export function ProjectsScreen({ projects, loading, error, members, currentUserI
             <article
               className="project-card"
               key={project.id}
-              onClick={() => router.push(`/projects/${project.id}`)}
+              onClick={() => router.push(`/projects/detail?id=${project.id}`)}
               role="link"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") router.push(`/projects/${project.id}`);
+                if (e.key === "Enter" || e.key === " ") router.push(`/projects/detail?id=${project.id}`);
               }}
             >
               <div className="project-card-top">

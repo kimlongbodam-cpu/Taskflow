@@ -1,3 +1,5 @@
-target/
-uploads/
-.env
+node_modules/
+.wrangler/
+.dev.vars
+.seed.sql
+.admin.sql
