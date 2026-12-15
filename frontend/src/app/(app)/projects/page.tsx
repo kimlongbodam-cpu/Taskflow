@@ -1,29 +1,12 @@
 "use client";
 
 import { ProjectsScreen } from "@/features/projects/projects-screen";
-import { fetchDepartments } from "@/platform/api/org-api";
-import type { Department } from "@/platform/types";
+import { useAuth } from "@/platform/auth/auth-provider";
 import { useWorkspace } from "@/shell/workspace-provider";
-import { useEffect, useState } from "react";
 
 export default function ProjectsPage() {
-  const {
-    projects,
-    projectsLoading,
-    projectsError,
-    refreshProjects,
-    createProject,
-    members,
-    openCreateTask,
-    showToast,
-  } = useWorkspace();
-  const [departments, setDepartments] = useState<Department[]>([]);
-
-  useEffect(() => {
-    void fetchDepartments()
-      .then((res) => setDepartments(res.data))
-      .catch(() => setDepartments([]));
-  }, []);
+  const { user, role } = useAuth();
+  const { projects, projectsLoading, projectsError, refreshProjects, createProject, members } = useWorkspace();
 
   return (
     <ProjectsScreen
@@ -31,11 +14,10 @@ export default function ProjectsPage() {
       loading={projectsLoading}
       error={projectsError}
       members={members}
-      departments={departments}
+      currentUserId={user?.id}
+      canManage={role === "ADMIN" || role === "MANAGER"}
       onRefresh={() => void refreshProjects()}
       onCreateProject={createProject}
-      onCreateTask={openCreateTask}
-      onToast={showToast}
     />
   );
 }

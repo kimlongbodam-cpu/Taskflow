@@ -1,6 +1,7 @@
 import type {
   ApiTask,
   ApiTaskStatus,
+  DueState,
   Person,
   Task,
   TaskStatus,
@@ -60,11 +61,54 @@ export function formatDueLabel(dueAt: string | null | undefined) {
   if (!dueAt) return "—";
   const date = new Date(dueAt);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("vi-VN", {
+  const day = date.toLocaleDateString("vi-VN", {
     day: "2-digit",
     month: "2-digit",
   });
+  const hasTime = date.getHours() !== 23 || date.getMinutes() !== 59;
+  return hasTime
+    ? `${day} ${date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+    : day;
 }
+
+function endOfDay(date: Date) {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
+/** Classifies a deadline relative to now (local time). */
+export function dueStateOf(
+  dueAt: string | null | undefined,
+  status: TaskStatus,
+  now = new Date(),
+): DueState {
+  if (status === "done") return "done";
+  if (!dueAt) return "none";
+  const due = new Date(dueAt);
+  if (Number.isNaN(due.getTime())) return "none";
+  if (due < now) return "overdue";
+  if (due <= endOfDay(now)) return "today";
+  const weekEnd = endOfDay(now);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  return due <= weekEnd ? "week" : "later";
+}
+
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  new: "Cần làm",
+  doing: "Đang làm",
+  review: "Chờ duyệt",
+  done: "Hoàn thành",
+};
+
+export const STATUS_ORDER: TaskStatus[] = ["new", "doing", "review", "done"];
+
+export const PRIORITY_LABEL: Record<Task["priority"], string> = {
+  P1: "Khẩn cấp",
+  P2: "Cao",
+  P3: "Bình thường",
+  P4: "Thấp",
+};
 
 export function mapApiTaskToUi(
   task: ApiTask,
@@ -88,19 +132,21 @@ export function mapApiTaskToUi(
 
   return {
     id: task.id,
-    code: task.id.slice(0, 8).toUpperCase(),
+    code: `#${task.number}`,
     title: task.title,
     status: toUiStatus(task.status),
     priority: task.priority,
     progress: task.progress,
     dueAt: task.dueAt ?? "",
     dueLabel: formatDueLabel(task.dueAt),
+    dueState: dueStateOf(task.dueAt, toUiStatus(task.status)),
+    creatorId: task.creator.id,
+    completedAt: task.completedAt ?? null,
     project: task.project?.name,
     projectId: task.project?.id,
     assignees: task.assignees.map((assignee) => personFromUser(assignee)),
     version: task.version,
     description: task.description,
-    reminder: Boolean(task.dueAt),
     checklist,
     labels: task.labels ?? [],
     comments,

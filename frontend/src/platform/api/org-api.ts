@@ -1,6 +1,5 @@
 import { apiRequest } from "@/platform/api/api-client";
 import type {
-  Department,
   Membership,
   MembershipStatusApi,
   OrganizationInfo,
@@ -61,40 +60,4 @@ export async function updateMember(
     method: "PATCH",
     body,
   });
-}
-
-export async function fetchDepartments() {
-  return apiRequest<Department[]>("/departments", { method: "GET" });
-}
-
-export async function createDepartment(body: {
-  name: string;
-  managerId?: string;
-  parentId?: string;
-}) {
-  return apiRequest<Department>("/departments", {
-    method: "POST",
-    body,
-  });
-}
-
-export async function updateDepartment(
-  departmentId: string,
-  body: {
-    name?: string;
-    managerId?: string | null;
-    parentId?: string | null;
-  },
-) {
-  return apiRequest<Department>(`/departments/${departmentId}`, {
-    method: "PATCH",
-    body,
-  });
-}
-
-export async function deleteDepartment(departmentId: string) {
-  return apiRequest<{ id: string; deleted: boolean }>(
-    `/departments/${departmentId}`,
-    { method: "DELETE" },
-  );
 }

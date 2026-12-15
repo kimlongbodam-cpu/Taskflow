@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/platform/auth/auth-provider";
 import { Icon } from "@/shared/components/icon";
 import { Avatar } from "@/shared/components/ui";
 import type { CreateTaskInput, Person, Priority, Project } from "@/platform/types";
@@ -30,16 +31,19 @@ export function TaskModal({
   const [priority, setPriority] = useState<Priority>("P2");
   const [dueAt, setDueAt] = useState(defaultDueLocal());
   const [submitting, setSubmitting] = useState(false);
+  const { user } = useAuth();
+  const currentUserId = user?.id;
 
+  // Fresh form each time the modal opens: assigned to me, in the project I came from.
   useEffect(() => {
     if (!open) return;
-    if (members.length > 0 && assigneeIds.length === 0) {
-      setAssigneeIds([members[0].id]);
-    }
-    if (defaultProjectId) {
-      setProjectId(defaultProjectId);
-    }
-  }, [open, members, assigneeIds.length, defaultProjectId]);
+    setTitle("");
+    setDescription("");
+    setAssigneeIds(currentUserId ? [currentUserId] : []);
+    setProjectId(defaultProjectId ?? "");
+    setPriority("P3");
+    setDueAt(defaultDueLocal());
+  }, [open, currentUserId, defaultProjectId]);
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +65,7 @@ export function TaskModal({
   }
 
   async function submit() {
-    if (!title.trim() || assigneeIds.length === 0 || submitting) return;
+    if (!title.trim() || submitting) return;
     setSubmitting(true);
     try {
       const dueIso = dueAt ? new Date(dueAt).toISOString() : undefined;
@@ -73,12 +77,6 @@ export function TaskModal({
         assigneeIds,
         projectId: projectId || undefined,
       });
-      setTitle("");
-      setDescription("");
-      setAssigneeIds(members[0] ? [members[0].id] : []);
-      setProjectId(defaultProjectId ?? "");
-      setPriority("P2");
-      setDueAt(defaultDueLocal());
     } catch {
       // parent shows toast
     } finally {
@@ -122,13 +120,13 @@ export function TaskModal({
 
           <div className="reminder-suggestion">
             <span>
-              <Icon name="sparkles" size={18} />
+              <Icon name="bell" size={18} />
             </span>
             <div>
-              <strong>Lịch nhắc đề xuất</strong>
+              <strong>Tự động nhắc việc</strong>
               <p>
-                Trước deadline 1 ngày và 2 giờ (sẽ kích hoạt khi module
-                reminder sẵn sàng). AI không tự chọn người nhận.
+                Người được giao nhận thông báo khi còn dưới 24 giờ đến hạn, và
+                mỗi ngày một lần nếu task bị quá hạn.
               </p>
             </div>
           </div>
@@ -137,7 +135,7 @@ export function TaskModal({
             <span>Giao cho</span>
             <div className="assignee-picker">
               {members.length === 0 ? (
-                <p className="field-hint">Chưa tải được thành viên tổ chức</p>
+                <p className="field-hint">Chưa tải được thành viên team</p>
               ) : (
                 members.map((person) => {
                   const selected = assigneeIds.includes(person.id);
@@ -224,7 +222,7 @@ export function TaskModal({
             type="button"
             className="button button-primary"
             disabled={
-              !title.trim() || assigneeIds.length === 0 || submitting
+              !title.trim() || submitting
             }
             onClick={() => void submit()}
           >

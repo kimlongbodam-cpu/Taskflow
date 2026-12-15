@@ -2,19 +2,14 @@
 
 import { ApiError } from "@/platform/api/api-client";
 import {
-  createDepartment,
-  deleteDepartment,
   fetchCurrentOrganization,
-  fetchDepartments,
   fetchMembers,
   inviteMember,
   updateCurrentOrganization,
-  updateDepartment,
   updateMember,
 } from "@/platform/api/org-api";
 import { personFromUser } from "@/platform/tasks/map-task";
 import type {
-  Department,
   MembershipStatusApi,
   OrganizationInfo,
   OrganizationRole,
@@ -22,7 +17,7 @@ import type {
 } from "@/platform/types";
 import { Icon } from "@/shared/components/icon";
 import { Avatar, PageHeading, StatusBadge } from "@/shared/components/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface SettingsScreenProps {
   onToast: (message: string) => void;
@@ -37,7 +32,6 @@ export function SettingsScreen({
   const [orgName, setOrgName] = useState("");
   const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
   const [members, setMembers] = useState<OrgMember[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingOrg, setSavingOrg] = useState(false);
 
@@ -46,35 +40,26 @@ export function SettingsScreen({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<OrganizationRole>("MEMBER");
   const [inviting, setInviting] = useState(false);
+  /** Shown until dismissed: the admin must pass this password on. */
+  const [newAccount, setNewAccount] = useState<{ email: string; password: string } | null>(null);
 
-  const [deptOpen, setDeptOpen] = useState(false);
-  const [deptName, setDeptName] = useState("");
-  const [deptManagerId, setDeptManagerId] = useState("");
-  const [savingDept, setSavingDept] = useState(false);
-
-  const activeMembers = useMemo(
-    () => members.filter((m) => (m.status ?? "ACTIVE") === "ACTIVE"),
-    [members],
-  );
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [orgRes, membersRes, deptRes] = await Promise.all([
+      const [orgRes, membersRes] = await Promise.all([
         fetchCurrentOrganization(),
         fetchMembers(),
-        fetchDepartments(),
       ]);
       setOrg(orgRes.data);
       setOrgName(orgRes.data.name);
       setTimezone(orgRes.data.timezone || "Asia/Ho_Chi_Minh");
       setMembers(membersRes.data);
-      setDepartments(deptRes.data);
     } catch (error) {
       onToast(
         error instanceof ApiError
           ? error.message
-          : "Không tải được cài đặt tổ chức",
+          : "Không tải được cài đặt team",
       );
     } finally {
       setLoading(false);
@@ -94,10 +79,10 @@ export function SettingsScreen({
         timezone,
       });
       setOrg((current) => (current ? { ...current, ...data } : data));
-      onToast("Đã lưu thông tin tổ chức");
+      onToast("Đã lưu thông tin team");
     } catch (error) {
       onToast(
-        error instanceof ApiError ? error.message : "Không lưu được tổ chức",
+        error instanceof ApiError ? error.message : "Không lưu được thông tin team",
       );
     } finally {
       setSavingOrg(false);
@@ -123,11 +108,9 @@ export function SettingsScreen({
       setInviteRole("MEMBER");
       onMembersChanged?.();
       if (data.temporaryPassword) {
-        onToast(
-          `Đã mời ${data.email}. Mật khẩu tạm: ${data.temporaryPassword}`,
-        );
+        setNewAccount({ email: data.email, password: data.temporaryPassword });
       } else {
-        onToast(`Đã thêm ${data.name} vào tổ chức`);
+        onToast(`Đã thêm ${data.name} vào team`);
       }
     } catch (error) {
       onToast(
@@ -158,66 +141,6 @@ export function SettingsScreen({
     }
   }
 
-  async function handleCreateDepartment() {
-    if (!deptName.trim() || savingDept) return;
-    setSavingDept(true);
-    try {
-      const { data } = await createDepartment({
-        name: deptName.trim(),
-        managerId: deptManagerId || undefined,
-      });
-      setDepartments((current) =>
-        [...current, data].sort((a, b) => a.name.localeCompare(b.name, "vi")),
-      );
-      setDeptOpen(false);
-      setDeptName("");
-      setDeptManagerId("");
-      onToast(`Đã tạo phòng ban “${data.name}”`);
-    } catch (error) {
-      onToast(
-        error instanceof ApiError
-          ? error.message
-          : "Không tạo được phòng ban",
-      );
-    } finally {
-      setSavingDept(false);
-    }
-  }
-
-  async function handleDeleteDepartment(dept: Department) {
-    const ok = window.confirm(`Xóa phòng ban “${dept.name}”?`);
-    if (!ok) return;
-    try {
-      await deleteDepartment(dept.id);
-      setDepartments((current) => current.filter((d) => d.id !== dept.id));
-      onToast("Đã xóa phòng ban");
-    } catch (error) {
-      onToast(
-        error instanceof ApiError
-          ? error.message
-          : "Không xóa được phòng ban",
-      );
-    }
-  }
-
-  async function handleChangeManager(deptId: string, managerId: string) {
-    try {
-      const { data } = await updateDepartment(deptId, {
-        managerId: managerId || null,
-      });
-      setDepartments((current) =>
-        current.map((d) => (d.id === deptId ? data : d)),
-      );
-      onToast("Đã cập nhật quản lý phòng ban");
-    } catch (error) {
-      onToast(
-        error instanceof ApiError
-          ? error.message
-          : "Không cập nhật được phòng ban",
-      );
-    }
-  }
-
   const canManage =
     org?.role === "ADMIN" || org?.role === "MANAGER";
   const isAdmin = org?.role === "ADMIN";
@@ -229,7 +152,7 @@ export function SettingsScreen({
         subtitle={
           org
             ? `${org.name} · Vai trò: ${org.role ?? "—"}`
-            : "Tổ chức, thành viên, phòng ban"
+            : "Team và thành viên"
         }
       >
         <button
@@ -243,17 +166,39 @@ export function SettingsScreen({
 
       {loading ? <p className="toolbar-hint">Đang tải…</p> : null}
 
+      {newAccount ? (
+        <div className="inline-banner success" role="status">
+          <span>
+            Đã tạo tài khoản <strong>{newAccount.email}</strong> với mật khẩu tạm{" "}
+            <code>{newAccount.password}</code>. Hãy gửi cho người này — mật khẩu sẽ không hiện lại.
+          </span>
+          <button
+            type="button"
+            className="button button-secondary button-sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(newAccount.password);
+              onToast("Đã chép mật khẩu tạm");
+            }}
+          >
+            Chép mật khẩu
+          </button>
+          <button type="button" className="button button-ghost button-sm" onClick={() => setNewAccount(null)}>
+            Đóng
+          </button>
+        </div>
+      ) : null}
+
       <div className="settings-grid">
         <section className="panel">
           <header className="section-header panel-header">
             <div className="section-title">
               <Icon name="building" size={17} />
-              <h2>Thông tin tổ chức</h2>
+              <h2>Thông tin team</h2>
             </div>
           </header>
           <div className="settings-form">
             <label>
-              Tên tổ chức
+              Tên team
               <input
                 value={orgName}
                 disabled={!isAdmin}
@@ -284,79 +229,7 @@ export function SettingsScreen({
                 {savingOrg ? "Đang lưu…" : "Lưu thay đổi"}
               </button>
             ) : (
-              <p className="field-hint">Chỉ Admin được sửa thông tin tổ chức.</p>
-            )}
-          </div>
-        </section>
-
-        <section className="panel">
-          <header className="section-header panel-header">
-            <div className="section-title">
-              <h2>Phòng ban</h2>
-            </div>
-            {canManage ? (
-              <button
-                type="button"
-                className="button button-secondary button-sm"
-                onClick={() => setDeptOpen(true)}
-              >
-                <Icon name="plus" size={14} /> Thêm
-              </button>
-            ) : null}
-          </header>
-          <div className="department-list">
-            {departments.length === 0 ? (
-              <p className="field-hint">Chưa có phòng ban.</p>
-            ) : (
-              departments.map((dept) => {
-                const manager = dept.manager
-                  ? personFromUser(dept.manager)
-                  : null;
-                return (
-                  <article key={dept.id} className="department-row">
-                    {manager ? (
-                      <Avatar person={manager} size="sm" />
-                    ) : (
-                      <span className="dept-placeholder">PB</span>
-                    )}
-                    <span className="department-copy">
-                      <strong>{dept.name}</strong>
-                      <small>
-                        {dept.projectCount ?? 0} dự án · Quản lý:{" "}
-                        {dept.manager?.name ?? "Chưa gán"}
-                      </small>
-                      {canManage ? (
-                        <select
-                          className="inline-select"
-                          value={dept.managerId ?? ""}
-                          onChange={(event) =>
-                            void handleChangeManager(
-                              dept.id,
-                              event.target.value,
-                            )
-                          }
-                        >
-                          <option value="">— Chọn quản lý —</option>
-                          {activeMembers.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
-                    </span>
-                    {isAdmin ? (
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => void handleDeleteDepartment(dept)}
-                      >
-                        Xóa
-                      </button>
-                    ) : null}
-                  </article>
-                );
-              })
+              <p className="field-hint">Chỉ Admin được sửa thông tin team.</p>
             )}
           </div>
         </section>
@@ -481,7 +354,7 @@ export function SettingsScreen({
             <header>
               <div>
                 <span className="eyebrow">Thành viên</span>
-                <h2>Mời vào tổ chức</h2>
+                <h2>Mời vào team</h2>
               </div>
               <button
                 type="button"
@@ -542,71 +415,6 @@ export function SettingsScreen({
         </div>
       ) : null}
 
-      {deptOpen ? (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDeptOpen(false);
-          }}
-        >
-          <section className="task-modal" role="dialog" aria-modal="true">
-            <header>
-              <div>
-                <span className="eyebrow">Phòng ban</span>
-                <h2>Tạo phòng ban</h2>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={() => setDeptOpen(false)}
-              >
-                ×
-              </button>
-            </header>
-            <div className="modal-body">
-              <label className="field">
-                <span>Tên phòng ban</span>
-                <input
-                  value={deptName}
-                  onChange={(event) => setDeptName(event.target.value)}
-                  placeholder="Ví dụ: Marketing"
-                />
-              </label>
-              <label className="field">
-                <span>Quản lý</span>
-                <select
-                  value={deptManagerId}
-                  onChange={(event) => setDeptManagerId(event.target.value)}
-                >
-                  <option value="">— Không gán —</option>
-                  {activeMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <footer>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setDeptOpen(false)}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={savingDept}
-                onClick={() => void handleCreateDepartment()}
-              >
-                {savingDept ? "Đang tạo…" : "Tạo phòng ban"}
-              </button>
-            </footer>
-          </section>
-        </div>
-      ) : null}
     </div>
   );
 }

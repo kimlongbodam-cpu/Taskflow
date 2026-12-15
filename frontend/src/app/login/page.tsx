@@ -12,8 +12,8 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/dashboard";
 
-  const [email, setEmail] = useState("minh@teamflow.local");
-  const [password, setPassword] = useState("TeamFlow@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,13 +49,11 @@ function LoginForm() {
       <section className="login-card">
         <header className="login-header">
           <span className="brand-mark">
-            <Icon name="sparkles" size={18} />
+            <Icon name="check" size={18} />
           </span>
           <div>
-            <h1>
-              TeamFlow <em>AI</em>
-            </h1>
-            <p>Đăng nhập tổ chức để quản lý task và giao việc</p>
+            <h1>TeamFlow</h1>
+            <p>Đăng nhập để xem và quản lý việc của team</p>
           </div>
         </header>
 
@@ -92,10 +90,12 @@ function LoginForm() {
           </button>
         </form>
 
-        <footer className="login-hint">
-          <strong>Tài khoản demo</strong>
-          <span>minh@teamflow.local · TeamFlow@123 (Admin)</span>
-        </footer>
+        {process.env.NODE_ENV !== "production" ? (
+          <footer className="login-hint">
+            <strong>Tài khoản demo (sau khi chạy seed)</strong>
+            <span>an@teamflow.local · TeamFlow@123 (Admin)</span>
+          </footer>
+        ) : null}
       </section>
     </div>
   );

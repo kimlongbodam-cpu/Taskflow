@@ -1,4 +1,4 @@
-import { apiRequest, newIdempotencyKey } from "@/platform/api/api-client";
+import { apiRequest } from "@/platform/api/api-client";
 import type {
   ApiTask,
   ApiTaskStatus,
@@ -32,7 +32,6 @@ export async function createTaskRequest(input: CreateTaskInput) {
   return apiRequest<ApiTask>("/tasks", {
     method: "POST",
     body: input,
-    idempotencyKey: newIdempotencyKey(),
   });
 }
 
@@ -42,10 +41,11 @@ export async function updateTaskRequest(
     version: number;
     status?: ApiTaskStatus;
     title?: string;
-    description?: string;
+    description?: string | null;
     priority?: Priority;
     progress?: number;
-    dueAt?: string;
+    /** null clears the deadline */
+    dueAt?: string | null;
     /** null clears project assignment */
     projectId?: string | null;
     assigneeIds?: string[];
