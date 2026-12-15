@@ -39,11 +39,9 @@ function shortId(id: string) {
 /** Log structured client-side error for DevTools (does not replace toast). */
 export function logApiError(error: unknown, context?: string) {
   if (!(error instanceof ApiError)) {
-    // eslint-disable-next-line no-console
     console.warn(`[api]${context ? ` ${context}` : ""}`, error);
     return;
   }
-  // eslint-disable-next-line no-console
   console.warn(`[api]${context ? ` ${context}` : ""}`, {
     code: error.code,
     status: error.status,

@@ -1,10 +1,5 @@
-node_modules
-dist
-coverage
-.env
-.env.local
-*.log
-prisma/dev.db
-
-uploads/
-
+node_modules/
+.wrangler/
+.dev.vars
+.seed.sql
+.admin.sql

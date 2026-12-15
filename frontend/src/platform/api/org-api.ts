@@ -1,6 +1,5 @@
 import { apiRequest } from "@/platform/api/api-client";
 import type {
-  Department,
   Membership,
   MembershipStatusApi,
   OrganizationInfo,
@@ -63,38 +62,29 @@ export async function updateMember(
   });
 }
 
-export async function fetchDepartments() {
-  return apiRequest<Department[]>("/departments", { method: "GET" });
-}
-
-export async function createDepartment(body: {
+export interface ApiKeyInfo {
+  id: string;
   name: string;
-  managerId?: string;
-  parentId?: string;
-}) {
-  return apiRequest<Department>("/departments", {
+  /** First characters of the key, to recognise it (the key itself is never shown again). */
+  prefix: string;
+  createdBy: { id: string; name: string } | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export async function fetchApiKeys() {
+  return apiRequest<ApiKeyInfo[]>("/api-keys", { method: "GET" });
+}
+
+/** Creates a key; `key` is returned only in this response. */
+export async function createApiKey(name: string) {
+  return apiRequest<ApiKeyInfo & { key: string }>("/api-keys", {
     method: "POST",
-    body,
+    body: { name },
   });
 }
 
-export async function updateDepartment(
-  departmentId: string,
-  body: {
-    name?: string;
-    managerId?: string | null;
-    parentId?: string | null;
-  },
-) {
-  return apiRequest<Department>(`/departments/${departmentId}`, {
-    method: "PATCH",
-    body,
-  });
-}
-
-export async function deleteDepartment(departmentId: string) {
-  return apiRequest<{ id: string; deleted: boolean }>(
-    `/departments/${departmentId}`,
-    { method: "DELETE" },
-  );
+export async function revokeApiKey(id: string) {
+  return apiRequest<unknown>(`/api-keys/${id}`, { method: "DELETE" });
 }

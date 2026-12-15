@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  getEnabledModules,
-  getModuleByPathname,
-  NAV_GROUP_LABELS,
-  type NavGroupId,
-} from "@/modules.manifest";
+import { appModules, getModuleByPathname } from "@/modules.manifest";
 import { useAuth } from "@/platform/auth/auth-provider";
-import { useRealtime } from "@/platform/realtime/realtime-provider";
+import { useNotifications } from "@/platform/notifications/notifications-provider";
 import { personFromUser } from "@/platform/tasks/map-task";
 import { Icon } from "@/shared/components/icon";
 import { Avatar } from "@/shared/components/ui";
@@ -16,9 +11,7 @@ import { TaskModal } from "@/features/tasks/task-modal";
 import { useWorkspace } from "@/shell/workspace-provider";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-
-const NAV_GROUP_ORDER: NavGroupId[] = ["work", "collab", "system"];
+import { useEffect, useState, type ReactNode } from "react";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -30,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     organizationId,
     setOrganizationId,
     logout,
+    role,
   } = useAuth();
   const {
     toastMessage,
@@ -46,14 +40,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     patchEditingTask,
     updateTask,
     deleteTask,
+    openTaskById,
   } = useWorkspace();
-  const {
-    connected,
-    notifications,
-    unreadCount,
-    markRead,
-    markAllRead,
-  } = useRealtime();
+  const { notifications, unreadCount, markRead, markAllRead } =
+    useNotifications();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -69,17 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [notifOpen]);
 
-  const modules = useMemo(() => getEnabledModules(), []);
   const activeModule = getModuleByPathname(pathname);
-  const isChat = activeModule?.id === "chat";
-
-  const navGroups = useMemo(() => {
-    return NAV_GROUP_ORDER.map((groupId) => ({
-      id: groupId,
-      label: NAV_GROUP_LABELS[groupId],
-      items: modules.filter((module) => module.navGroup === groupId),
-    })).filter((group) => group.items.length > 0);
-  }, [modules]);
 
   const currentUserPerson = user
     ? personFromUser(user)
@@ -95,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       showToast(
         memberships.length === 1
           ? `Đang ở ${organizationName}`
-          : "Bạn chưa thuộc tổ chức nào",
+          : "Bạn chưa thuộc team nào",
       );
       return;
     }
@@ -106,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       setOrganizationId(next);
       const name = memberships.find((m) => m.organization.id === next)
         ?.organization.name;
-      showToast(`Đã chuyển sang ${name ?? "tổ chức khác"}`);
+      showToast(`Đã chuyển sang ${name ?? "team khác"}`);
     }
   }
 
@@ -126,37 +106,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className={`sidebar${mobileNavOpen ? " mobile-open" : ""}`}>
         <div className="brand">
           <span className="brand-mark">
-            <Icon name="sparkles" size={18} />
+            <Icon name="check" size={18} />
           </span>
-          <span>
-            TeamFlow <em>AI</em>
-          </span>
+          <span>TeamFlow</span>
         </div>
         <nav>
-          {navGroups.map((group) => (
-            <div className="nav-group" key={group.id}>
-              <span className="nav-label">{group.label}</span>
-              {group.items.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    className={`nav-item${active ? " active" : ""}`}
-                    key={item.id}
-                    href={item.href}
-                    onClick={() => setMobileNavOpen(false)}
-                  >
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                    {item.badge ? (
-                      <i className={item.badgeTone === "ai" ? "ai-badge" : ""}>
-                        {item.badge}
-                      </i>
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+          <div className="nav-group">
+            {appModules.map((item) => {
+              const active = activeModule?.id === item.id;
+              return (
+                <Link
+                  className={`nav-item${active ? " active" : ""}`}
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setMobileNavOpen(false)}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
         <button
           type="button"
@@ -167,8 +137,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon name="building" size={16} />
           </span>
           <span>
-            <strong>{organizationName ?? "Chọn tổ chức"}</strong>
-            <small>Organization workspace</small>
+            <strong>{organizationName ?? "Chọn team"}</strong>
+            <small>{memberships.length > 1 ? "Bấm để đổi team" : "Team của bạn"}</small>
           </span>
           <Icon name="chevron" size={14} />
         </button>
@@ -185,7 +155,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <strong>{user?.name ?? "—"}</strong>
             <small>{user?.email ?? ""}</small>
           </span>
-          <span className="presence-dot" />
         </button>
         <button
           type="button"
@@ -207,22 +176,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="workspace">
         <header className="topbar">
-          <label className="global-search">
-            <Icon name="search" size={16} />
-            <input placeholder="Tìm task, tin nhắn, người dùng..." />
-            <kbd>Ctrl K</kbd>
-          </label>
           <span className="mobile-view-title">
             {activeModule?.label ?? "TeamFlow"}
           </span>
           <div className="topbar-actions">
-            <button
-              type="button"
-              className="button button-ai"
-              onClick={() => router.push("/ai")}
-            >
-              <Icon name="sparkles" size={16} /> AI & nhắc việc
-            </button>
             <button
               type="button"
               className="button button-primary"
@@ -236,11 +193,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="icon-button notification-button"
                 aria-label="Thông báo"
                 onClick={() => setNotifOpen((open) => !open)}
-                title={
-                  connected
-                    ? "Realtime đã kết nối"
-                    : "Realtime đang kết nối lại…"
-                }
               >
                 <Icon name="bell" size={19} />
                 {unreadCount > 0 ? (
@@ -274,8 +226,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                             if (!item.readAt) void markRead(item.id);
                             const taskId = item.payload?.taskId;
                             if (typeof taskId === "string") {
-                              router.push("/tasks");
                               setNotifOpen(false);
+                              void openTaskById(taskId);
                             }
                           }}
                         >
@@ -288,11 +240,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                       ))
                     )}
                   </div>
-                  <footer>
-                    <small>
-                      {connected ? "● Live" : "○ Offline"} · Socket /realtime
-                    </small>
-                  </footer>
                 </div>
               ) : null}
             </div>
@@ -300,7 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <div className={`content-area${isChat ? " chat-active" : ""}`}>
+        <div className="content-area">
           {children}
         </div>
       </main>
@@ -321,6 +268,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         onClose={closeEditTask}
         onSave={updateTask}
         onDelete={deleteTask}
+        canDelete={(task) =>
+          role === "ADMIN" || role === "MANAGER" || task.creatorId === user?.id
+        }
         onToast={showToast}
         onTaskLocalUpdate={patchEditingTask}
       />

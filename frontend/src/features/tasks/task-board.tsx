@@ -1,76 +1,88 @@
 "use client";
 
+import { DueLabel, TaskCard } from "@/features/tasks/task-card";
+import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/platform/tasks/map-task";
+import type { Person, Project, Task, TaskStatus } from "@/platform/types";
 import { Icon } from "@/shared/components/icon";
-import {
-  AvatarStack,
-  PageHeading,
-  PriorityBadge,
-  StatusBadge,
-} from "@/shared/components/ui";
-import type { Task, TaskStatus } from "@/platform/types";
+import { AvatarStack, PageHeading, PriorityBadge, StatusBadge } from "@/shared/components/ui";
 import { useMemo, useState } from "react";
 
-const columns: {
-  id: TaskStatus;
-  label: string;
-  tone: string;
-}[] = [
-  { id: "new", label: "Mới", tone: "blue" },
-  { id: "doing", label: "Đang làm", tone: "amber" },
-  { id: "review", label: "Chờ duyệt", tone: "violet" },
-  { id: "done", label: "Hoàn thành", tone: "green" },
-];
+const COLUMN_TONE: Record<TaskStatus, string> = {
+  new: "blue",
+  doing: "amber",
+  review: "violet",
+  done: "green",
+};
+
+const PRIORITY_RANK = { P1: 0, P2: 1, P3: 2, P4: 3 } as const;
 
 interface TaskBoardProps {
   tasks: Task[];
+  members: Person[];
+  projects: Project[];
+  currentUserId?: string;
   loading?: boolean;
   error?: string | null;
   onRefresh?: () => void;
   onStatusChange: (taskId: string, status: TaskStatus) => void;
   onCreateTask: () => void;
-  onEditTask?: (task: Task) => void;
-  onToast: (message: string) => void;
+  onEditTask: (task: Task) => void;
 }
 
 export function TaskBoard({
   tasks,
+  members,
+  projects,
+  currentUserId,
   loading,
   error,
   onRefresh,
   onStatusChange,
   onCreateTask,
   onEditTask,
-  onToast,
 }: TaskBoardProps) {
+  const [view, setView] = useState<"kanban" | "list">("kanban");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [projectFilter, setProjectFilter] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [hideDone, setHideDone] = useState(false);
 
-  const projectOptions = useMemo(
-    () =>
-      Array.from(
-        new Set(tasks.map((task) => task.project).filter(Boolean) as string[]),
-      ),
-    [tasks],
-  );
+  const filteredTasks = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("vi");
+    return tasks.filter((task) => {
+      if (hideDone && task.status === "done") return false;
+      if (projectFilter === "none" ? task.projectId : projectFilter !== "all" && task.projectId !== projectFilter) {
+        return false;
+      }
+      if (assigneeFilter === "unassigned" && task.assignees.length > 0) return false;
+      if (
+        assigneeFilter !== "all" &&
+        assigneeFilter !== "unassigned" &&
+        !task.assignees.some((p) => p.id === assigneeFilter)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const labels = (task.labels ?? []).map((l) => l.name).join(" ");
+      return `${task.title} ${task.code} ${labels}`.toLocaleLowerCase("vi").includes(q);
+    });
+  }, [tasks, query, projectFilter, assigneeFilter, hideDone]);
 
-  const filteredTasks = useMemo(
+  const sortedForList = useMemo(
     () =>
-      tasks.filter((task) => {
-        const matchesProject =
-          projectFilter === "all" ||
-          (projectFilter === "none" && !task.project) ||
-          task.project === projectFilter;
-        const labelText = (task.labels ?? []).map((l) => l.name).join(" ");
-        const matchesQuery =
-          !query ||
-          `${task.title} ${task.code} ${labelText}`
-            .toLocaleLowerCase("vi")
-            .includes(query.toLocaleLowerCase("vi"));
-        return matchesProject && matchesQuery;
+      [...filteredTasks].sort((a, b) => {
+        if ((a.status === "done") !== (b.status === "done")) return a.status === "done" ? 1 : -1;
+        const ad = a.dueAt ? new Date(a.dueAt).getTime() : Infinity;
+        const bd = b.dueAt ? new Date(b.dueAt).getTime() : Infinity;
+        if (ad !== bd) return ad - bd;
+        return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
       }),
-    [projectFilter, query, tasks],
+    [filteredTasks],
   );
+
+  const openCount = tasks.filter((t) => t.status !== "done").length;
+  const overdueCount = tasks.filter((t) => t.dueState === "overdue").length;
 
   function moveTask(status: TaskStatus) {
     if (!draggedId) return;
@@ -81,31 +93,18 @@ export function TaskBoard({
   return (
     <div className="screen-stack board-screen">
       <PageHeading
-        title="Công việc"
-        subtitle={`${tasks.filter((task) => task.status !== "done").length} task đang mở · Kéo thả để cập nhật trạng thái`}
+        title="Tất cả task"
+        subtitle={`${openCount} task đang mở${overdueCount ? ` · ${overdueCount} quá hạn` : ""} · Kéo thả thẻ để đổi trạng thái`}
       >
         <div className="view-switcher" aria-label="Chế độ xem">
-          <button type="button" className="active">
+          <button type="button" className={view === "kanban" ? "active" : ""} onClick={() => setView("kanban")}>
             Kanban
           </button>
-          <button
-            type="button"
-            onClick={() => onToast("Chế độ danh sách sẽ được bổ sung")}
-          >
+          <button type="button" className={view === "list" ? "active" : ""} onClick={() => setView("list")}>
             Danh sách
           </button>
-          <button
-            type="button"
-            onClick={() => onToast("Mở màn hình Lịch từ sidebar")}
-          >
-            Lịch
-          </button>
         </div>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => onCreateTask()}
-        >
+        <button type="button" className="button button-primary" onClick={() => onCreateTask()}>
           <Icon name="plus" size={16} /> Tạo task
         </button>
       </PageHeading>
@@ -124,164 +123,143 @@ export function TaskBoard({
       <div className="board-toolbar">
         <label className="compact-search">
           <Icon name="search" size={15} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tìm theo tên hoặc mã task"
-          />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên, mã (#12) hoặc nhãn" />
         </label>
         <label className="select-control">
           <Icon name="filter" size={15} />
-          <select
-            value={projectFilter}
-            onChange={(event) => setProjectFilter(event.target.value)}
-          >
+          <select value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)} aria-label="Người làm">
+            <option value="all">Mọi người</option>
+            {currentUserId ? <option value={currentUserId}>Việc của tôi</option> : null}
+            {members
+              .filter((m) => m.id !== currentUserId)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            <option value="unassigned">Chưa giao cho ai</option>
+          </select>
+        </label>
+        <label className="select-control">
+          <Icon name="projects" size={15} />
+          <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} aria-label="Dự án">
             <option value="all">Tất cả dự án</option>
-            {projectOptions.map((project) => (
-              <option key={project} value={project}>
-                {project}
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
             <option value="none">Không thuộc dự án</option>
           </select>
         </label>
+        <label className="checkbox-control">
+          <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+          Ẩn task đã xong
+        </label>
         {loading ? <span className="toolbar-hint">Đang tải…</span> : null}
       </div>
 
-      <div className="kanban-board">
-        {columns.map((column) => {
-          const columnTasks = filteredTasks.filter(
-            (task) => task.status === column.id,
-          );
-          return (
-            <section
-              className="kanban-column"
-              key={column.id}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => moveTask(column.id)}
-            >
-              <header className="column-header">
-                <span className={`column-dot dot-${column.tone}`} />
-                <strong>{column.label}</strong>
-                <span className="column-count">{columnTasks.length}</span>
-              </header>
-              <div className="column-tasks">
-                {columnTasks.map((task) => (
-                  <article
-                    className={`task-card${task.reminder ? " task-watched" : ""}${task.mentionedMe ? " has-mention" : ""}${draggedId === task.id ? " dragging" : ""}`}
-                    draggable
+      {view === "kanban" ? (
+        <div className="kanban-board">
+          {STATUS_ORDER.filter((s) => !(hideDone && s === "done")).map((status) => {
+            const columnTasks = filteredTasks.filter((task) => task.status === status);
+            return (
+              <section
+                className="kanban-column"
+                key={status}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={() => moveTask(status)}
+              >
+                <header className="column-header">
+                  <span className={`column-dot dot-${COLUMN_TONE[status]}`} />
+                  <strong>{STATUS_LABEL[status]}</strong>
+                  <span className="column-count">{columnTasks.length}</span>
+                </header>
+                <div className="column-tasks">
+                  {columnTasks.map((task) => (
+                    <TaskCard
+                      key={task.id}
+                      task={task}
+                      onOpen={onEditTask}
+                      draggable
+                      dragging={draggedId === task.id}
+                      onDragStart={() => setDraggedId(task.id)}
+                      onDragEnd={() => setDraggedId(null)}
+                    />
+                  ))}
+                  {status === "new" ? (
+                    <button type="button" className="add-column-task" onClick={() => onCreateTask()}>
+                      <Icon name="plus" size={14} /> Thêm task
+                    </button>
+                  ) : null}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="panel task-table-wrap">
+          {sortedForList.length === 0 ? (
+            <p className="field-hint">Không có task nào khớp bộ lọc.</p>
+          ) : (
+            <table className="task-table">
+              <thead>
+                <tr>
+                  <th>Task</th>
+                  <th>Trạng thái</th>
+                  <th>Ưu tiên</th>
+                  <th>Người làm</th>
+                  <th>Checklist</th>
+                  <th>Hạn</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedForList.map((task) => (
+                  <tr
                     key={task.id}
-                    onDragStart={() => setDraggedId(task.id)}
-                    onDragEnd={() => setDraggedId(null)}
-                    onClick={() => onEditTask?.(task)}
-                    role={onEditTask ? "button" : undefined}
-                    tabIndex={onEditTask ? 0 : undefined}
-                    onKeyDown={(event) => {
-                      if (!onEditTask) return;
-                      if (event.key === "Enter" || event.key === " ") {
-                        onEditTask(task);
-                      }
+                    className={task.status === "done" ? "row-done" : ""}
+                    onClick={() => onEditTask(task)}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") onEditTask(task);
                     }}
                   >
-                    <div className="task-card-top">
-                      <PriorityBadge priority={task.priority} />
-                      <span className="task-code">{task.code}</span>
-                      {task.mentionedMe ? (
-                        <StatusBadge tone="amber">@ bạn</StatusBadge>
-                      ) : null}
-                      {task.reminder ? (
-                        <StatusBadge tone="ai">✦ Theo dõi</StatusBadge>
-                      ) : null}
-                    </div>
-                    <h3>{task.title}</h3>
-                    {task.project ? (
-                      <span className="project-chip">⌁ {task.project}</span>
-                    ) : null}
-                    {task.labels && task.labels.length > 0 ? (
-                      <div className="task-card-labels">
-                        {task.labels.slice(0, 4).map((label) => (
-                          <span
-                            key={label.id}
-                            className="task-card-label"
-                            style={{
-                              background: `${label.color}22`,
-                              color: label.color,
-                              borderColor: `${label.color}55`,
-                            }}
-                            title={label.name}
-                          >
-                            {label.name}
-                          </span>
-                        ))}
-                        {task.labels.length > 4 ? (
-                          <span className="task-card-label more">
-                            +{task.labels.length - 4}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {task.risk ? (
-                      <span className="risk-copy">
-                        <Icon name="warning" size={13} /> {task.risk}
-                      </span>
-                    ) : null}
-                    {typeof task.progress === "number" ? (
-                      <div
-                        className="progress-line"
-                        aria-label={`${task.progress}%`}
+                    <td>
+                      <span className="task-code">{task.code}</span> <strong>{task.title}</strong>
+                      {task.project ? <small className="row-project">{task.project}</small> : null}
+                    </td>
+                    <td>
+                      <select
+                        className="inline-select"
+                        value={task.status}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => onStatusChange(task.id, e.target.value as TaskStatus)}
+                        aria-label="Trạng thái"
                       >
-                        <span style={{ width: `${task.progress}%` }} />
-                      </div>
-                    ) : null}
-                    {(task.commentCount ?? 0) > 0 ||
-                    (task.attachmentCount ?? 0) > 0 ||
-                    (task.checklistTotal ?? 0) > 0 ||
-                    task.lastComment ? (
-                      <div className="task-card-meta">
-                        {(task.checklistTotal ?? 0) > 0 ? (
-                          <span title="Checklist">
-                            ✓ {task.checklistDone ?? 0}/
-                            {task.checklistTotal}
-                          </span>
-                        ) : null}
-                        {(task.commentCount ?? 0) > 0 ? (
-                          <span title="Bình luận">
-                            💬 {task.commentCount}
-                          </span>
-                        ) : null}
-                        {(task.attachmentCount ?? 0) > 0 ? (
-                          <span title="File đính kèm">
-                            📎 {task.attachmentCount}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {task.lastComment ? (
-                      <p className="task-card-last-comment" title={task.lastComment.body}>
-                        <strong>{task.lastComment.authorName}:</strong>{" "}
-                        {task.lastComment.body}
-                      </p>
-                    ) : null}
-                    <footer>
-                      <AvatarStack people={task.assignees} />
-                      <span className={task.risk ? "due-risk" : ""}>
-                        <Icon name="clock" size={13} /> {task.dueLabel}
-                      </span>
-                    </footer>
-                  </article>
+                        {STATUS_ORDER.map((s) => (
+                          <option key={s} value={s}>
+                            {STATUS_LABEL[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td title={PRIORITY_LABEL[task.priority]}>
+                      <PriorityBadge priority={task.priority} />
+                    </td>
+                    <td>
+                      {task.assignees.length ? <AvatarStack people={task.assignees} /> : <StatusBadge tone="gray">Chưa giao</StatusBadge>}
+                    </td>
+                    <td>{task.checklistTotal ? `${task.checklistDone ?? 0}/${task.checklistTotal}` : "—"}</td>
+                    <td>
+                      <DueLabel task={task} />
+                    </td>
+                  </tr>
                 ))}
-                <button
-                  type="button"
-                  className="add-column-task"
-                  onClick={() => onCreateTask()}
-                >
-                  <Icon name="plus" size={14} /> Thêm task
-                </button>
-              </div>
-            </section>
-          );
-        })}
-      </div>
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

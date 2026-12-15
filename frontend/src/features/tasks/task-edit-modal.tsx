@@ -1,7 +1,8 @@
 "use client";
 
 import { getTaskRequest } from "@/platform/api/tasks-api";
-import { mapApiTaskToUi } from "@/platform/tasks/map-task";
+import { useAuth } from "@/platform/auth/auth-provider";
+import { mapApiTaskToUi, STATUS_LABEL, STATUS_ORDER } from "@/platform/tasks/map-task";
 import type {
   Person,
   Priority,
@@ -12,14 +13,16 @@ import type {
 import { Avatar } from "@/shared/components/ui";
 import { Icon } from "@/shared/components/icon";
 import { TaskExtrasPanel } from "@/features/tasks/task-extras-panel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface TaskEditPayload {
   title: string;
-  description?: string;
+  /** Empty string clears the description. */
+  description: string;
   priority: Priority;
   status: TaskStatus;
-  dueAt?: string;
+  /** null clears the deadline. */
+  dueAt: string | null;
   projectId: string | null;
   assigneeIds: string[];
 }
@@ -32,6 +35,8 @@ interface TaskEditModalProps {
   onClose: () => void;
   onSave: (taskId: string, version: number, input: TaskEditPayload) => Promise<void>;
   onDelete?: (taskId: string) => Promise<void>;
+  /** Only the creator or an Admin/Manager may delete. */
+  canDelete?: (task: Task) => boolean;
   onToast?: (message: string) => void;
   onTaskLocalUpdate?: (task: Task) => void;
 }
@@ -44,9 +49,16 @@ export function TaskEditModal({
   onClose,
   onSave,
   onDelete,
+  canDelete,
   onToast,
   onTaskLocalUpdate,
 }: TaskEditModalProps) {
+  const { user } = useAuth();
+  const userId = user?.id;
+  // Latest props without re-running the load effect on every parent render.
+  const latest = useRef({ task, onTaskLocalUpdate, userId });
+  latest.current = { task, onTaskLocalUpdate, userId };
+  const taskId = task?.id;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("P3");
@@ -59,6 +71,7 @@ export function TaskEditModal({
   const [detail, setDetail] = useState<Task | null>(null);
 
   useEffect(() => {
+    const { task, onTaskLocalUpdate, userId } = latest.current;
     if (!open || !task) return;
     setTitle(task.title);
     setDescription(task.description ?? "");
@@ -71,14 +84,14 @@ export function TaskEditModal({
     // Load full detail (checklist, labels, comments, files)
     void getTaskRequest(task.id)
       .then((res) => {
-        const full = mapApiTaskToUi(res.data);
+        const full = mapApiTaskToUi(res.data, userId);
         setDetail(full);
         onTaskLocalUpdate?.(full);
       })
       .catch(() => {
         /* keep list snapshot */
       });
-  }, [open, task?.id]);
+  }, [open, taskId]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,15 +115,15 @@ export function TaskEditModal({
   }
 
   async function submit() {
-    if (!title.trim() || assigneeIds.length === 0 || submitting) return;
+    if (!title.trim() || submitting) return;
     setSubmitting(true);
     try {
       await onSave(currentTask.id, currentTask.version, {
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: description.trim(),
         priority,
         status,
-        dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
+        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
         projectId: projectId || null,
         assigneeIds,
       });
@@ -124,7 +137,7 @@ export function TaskEditModal({
 
   async function handleDelete() {
     if (!onDelete || deleting) return;
-    const ok = window.confirm(`Xóa mềm task “${currentTask.title}”?`);
+    const ok = window.confirm(`Xóa task “${currentTask.title}”?`);
     if (!ok) return;
     setDeleting(true);
     try {
@@ -199,11 +212,11 @@ export function TaskEditModal({
                   setStatus(event.target.value as TaskStatus)
                 }
               >
-                <option value="new">Mới</option>
-                <option value="doing">Đang làm</option>
-                <option value="review">Chờ duyệt</option>
-                <option value="done">Hoàn thành</option>
-                <option value="paused">Tạm dừng</option>
+                {STATUS_ORDER.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field">
@@ -224,7 +237,7 @@ export function TaskEditModal({
 
           <div className="field-grid">
             <label className="field">
-              <span>Deadline</span>
+              <span>Hạn chót (để trống = không hạn)</span>
               <input
                 type="datetime-local"
                 value={dueAt}
@@ -260,17 +273,15 @@ export function TaskEditModal({
             members={members}
             onToast={onToast ?? (() => undefined)}
             onTaskPatch={(patch) => {
-              setDetail((d) => {
-                const base = d ?? currentTask;
-                const next = { ...base, ...patch };
-                onTaskLocalUpdate?.(next);
-                return next;
-              });
+              // Notify the parent outside the state updater (no setState during render).
+              const next = { ...(detail ?? currentTask), ...patch };
+              setDetail(next);
+              onTaskLocalUpdate?.(next);
             }}
           />
         </div>
         <footer className="task-edit-footer">
-          {onDelete ? (
+          {onDelete && (canDelete?.(currentTask) ?? true) ? (
             <button
               type="button"
               className="button button-secondary"
@@ -294,7 +305,7 @@ export function TaskEditModal({
               type="button"
               className="button button-primary"
               disabled={
-                !title.trim() || assigneeIds.length === 0 || submitting
+                !title.trim() || submitting
               }
               onClick={() => void submit()}
             >

@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teamflow",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // Frontend Next.js xuất tĩnh. Chỉ /api/* chạy code Worker; file tĩnh được phục vụ
+  // thẳng và không tính vào hạn mức request của Worker.
+  "assets": {
+    "directory": "../frontend/out",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "teamflow",
+      // Thay bằng id in ra từ: npx wrangler d1 create teamflow
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      // Tạo bằng: npx wrangler r2 bucket create teamflow-files
+      "bucket_name": "teamflow-files"
+    }
+  ],
+
+  // Quét task sắp đến hạn / quá hạn và dọn dữ liệu cũ, 10 phút một lần.
+  "triggers": { "crons": ["*/10 * * * *"] },
+
+  "vars": {
+    "JWT_ACCESS_TTL_SECONDS": "900",
+    "JWT_REFRESH_TTL_SECONDS": "604800",
+    // Chỉ cần khi frontend chạy ở origin khác (vd. `next dev` ở localhost:3000).
+    // Để trống khi frontend và API cùng một domain.
+    "FRONTEND_ORIGIN": ""
+  },
+
+  "observability": { "enabled": true }
+}

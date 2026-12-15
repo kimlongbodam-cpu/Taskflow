@@ -5,27 +5,31 @@ import { formatApiError, logApiError } from "@/platform/api/format-api-error";
 import { fetchMembers } from "@/platform/api/org-api";
 import {
   createProjectRequest,
+  deleteProjectRequest,
   listProjects,
+  updateProjectRequest,
 } from "@/platform/api/projects-api";
 import {
   createTaskRequest,
   deleteTaskRequest,
+  getTaskRequest,
   listTasks,
   updateTaskRequest,
 } from "@/platform/api/tasks-api";
 import type { TaskEditPayload } from "@/features/tasks/task-edit-modal";
 import { useAuth } from "@/platform/auth/auth-provider";
-import { initialMessages, reminderLogs } from "@/platform/data/mock-data";
 import { mapApiProjectToUi } from "@/platform/projects/map-project";
-import { mapApiTaskToUi, personFromUser } from "@/platform/tasks/map-task";
+import {
+  mapApiTaskToUi,
+  personFromUser,
+  STATUS_LABEL,
+  toApiStatus,
+} from "@/platform/tasks/map-task";
 import type {
-  AiTaskDraft,
-  ChatMessage,
   CreateProjectInput,
   CreateTaskInput,
   Person,
   Project,
-  ReminderLog,
   Task,
   TaskStatus,
 } from "@/platform/types";
@@ -50,8 +54,11 @@ interface WorkspaceContextValue {
   projectsError: string | null;
   refreshProjects: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Promise<void>;
-  initialMessages: ChatMessage[];
-  reminderLogs: ReminderLog[];
+  updateProject: (
+    projectId: string,
+    input: Parameters<typeof updateProjectRequest>[1],
+  ) => Promise<void>;
+  deleteProject: (projectId: string) => Promise<void>;
   toastMessage: string;
   showToast: (message: string) => void;
   modalOpen: boolean;
@@ -62,6 +69,7 @@ interface WorkspaceContextValue {
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
   editingTask: Task | null;
   openEditTask: (task: Task) => void;
+  openTaskById: (taskId: string) => Promise<void>;
   closeEditTask: () => void;
   patchEditingTask: (task: Task) => void;
   updateTask: (
@@ -70,7 +78,6 @@ interface WorkspaceContextValue {
     input: TaskEditPayload,
   ) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
-  approveAiDraft: (draft: AiTaskDraft) => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -134,7 +141,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setTasksError(null);
     try {
       const [tasksRes, membersRes] = await Promise.all([
-        listTasks({ limit: 100 }),
+        listTasks({ limit: 500 }),
         fetchMembers(organizationId),
       ]);
       setTasks(
@@ -184,11 +191,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const { data } = await createTaskRequest(input);
         const uiTask = mapApiTaskToUi(data, user?.id);
         setTasks((current) => [uiTask, ...current]);
-        showToast(
-          input.projectId
-            ? `Đã tạo “${uiTask.title}” trong dự án`
-            : `Đã tạo “${uiTask.title}” và xếp lịch nhắc`,
-        );
+        showToast(`Đã tạo task ${uiTask.code} “${uiTask.title}”`);
         setModalOpen(false);
         setDefaultTaskProjectId(null);
         if (input.projectId) void refreshProjects();
@@ -219,6 +222,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [showToast],
   );
 
+  const updateProject = useCallback(
+    async (
+      projectId: string,
+      input: Parameters<typeof updateProjectRequest>[1],
+    ) => {
+      try {
+        const { data } = await updateProjectRequest(projectId, input);
+        const uiProject = mapApiProjectToUi(data);
+        setProjects((list) =>
+          list.map((p) => (p.id === projectId ? uiProject : p)),
+        );
+        showToast(`Đã cập nhật dự án “${uiProject.name}”`);
+      } catch (error) {
+        logApiError(error, "updateProject");
+        showToast(formatApiError(error, "Không cập nhật được dự án"));
+        throw error;
+      }
+    },
+    [showToast],
+  );
+
+  const deleteProject = useCallback(
+    async (projectId: string) => {
+      try {
+        await deleteProjectRequest(projectId);
+        setProjects((list) => list.filter((p) => p.id !== projectId));
+        showToast("Đã xóa dự án — các task vẫn được giữ lại");
+        void refreshTasks();
+      } catch (error) {
+        logApiError(error, "deleteProject");
+        showToast(formatApiError(error, "Không xóa được dự án"));
+        throw error;
+      }
+    },
+    [showToast, refreshTasks],
+  );
+
   const updateTaskStatus = useCallback(
     async (taskId: string, status: TaskStatus) => {
       const current = tasks.find((task) => task.id === taskId);
@@ -240,18 +280,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try {
         const { data } = await updateTaskRequest(taskId, {
           version: previous.version,
-          status: status.toUpperCase() as
-            | "NEW"
-            | "DOING"
-            | "REVIEW"
-            | "DONE"
-            | "PAUSED",
+          status: toApiStatus(status),
         });
         const uiTask = mapApiTaskToUi(data, user?.id);
         setTasks((list) =>
           list.map((task) => (task.id === taskId ? uiTask : task)),
         );
-        showToast(`Đã chuyển task sang “${statusLabel(status)}”`);
+        showToast(`Đã chuyển task sang “${STATUS_LABEL[status]}”`);
         if (previous.projectId || uiTask.projectId) void refreshProjects();
       } catch (error) {
         setTasks((list) =>
@@ -282,6 +317,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setEditingTask(null);
   }, []);
 
+  /** Opens a task even if it is not in the loaded list yet (e.g. from a notification). */
+  const openTaskById = useCallback(
+    async (taskId: string) => {
+      const known = tasks.find((task) => task.id === taskId);
+      if (known) {
+        setEditingTask(known);
+        return;
+      }
+      try {
+        const { data } = await getTaskRequest(taskId);
+        setEditingTask(mapApiTaskToUi(data, user?.id));
+      } catch (error) {
+        showToast(formatApiError(error, "Task không còn tồn tại"));
+      }
+    },
+    [tasks, user?.id, showToast],
+  );
+
   const patchEditingTask = useCallback((task: Task) => {
     setEditingTask(task);
     setTasks((list) =>
@@ -297,12 +350,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           title: input.title,
           description: input.description,
           priority: input.priority,
-          status: input.status.toUpperCase() as
-            | "NEW"
-            | "DOING"
-            | "REVIEW"
-            | "DONE"
-            | "PAUSED",
+          status: toApiStatus(input.status),
           dueAt: input.dueAt,
           projectId: input.projectId,
           assigneeIds: input.assigneeIds,
@@ -336,7 +384,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         await deleteTaskRequest(taskId);
         setTasks((list) => list.filter((task) => task.id !== taskId));
         setEditingTask(null);
-        showToast("Đã xóa mềm task");
+        showToast("Đã xóa task");
         void refreshProjects();
       } catch (error) {
         logApiError(error, "deleteTask");
@@ -346,35 +394,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
     },
     [showToast, refreshProjects],
-  );
-
-  const approveAiDraft = useCallback(
-    async (draft: AiTaskDraft) => {
-      const matched =
-        members.find((member) => member.id === draft.assignee.id) ??
-        members.find(
-          (member) =>
-            member.name.toLocaleLowerCase("vi") ===
-            draft.assignee.name.toLocaleLowerCase("vi"),
-        ) ??
-        members[0];
-      if (!matched) {
-        showToast("Không có thành viên để gán task");
-        return;
-      }
-      try {
-        await createTask({
-          title: draft.title,
-          priority: draft.priority,
-          dueAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-          assigneeIds: [matched.id],
-        });
-        showToast("Đã duyệt task nháp và tạo task thật");
-      } catch {
-        // toast already shown in createTask
-      }
-    },
-    [createTask, showToast, members],
   );
 
   const value = useMemo<WorkspaceContextValue>(
@@ -389,8 +408,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       projectsError,
       refreshProjects,
       createProject,
-      initialMessages,
-      reminderLogs,
+      updateProject,
+      deleteProject,
       toastMessage,
       showToast,
       modalOpen,
@@ -405,7 +424,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       patchEditingTask,
       updateTask,
       deleteTask,
-      approveAiDraft,
+      openTaskById,
     }),
     [
       tasks,
@@ -418,6 +437,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       projectsError,
       refreshProjects,
       createProject,
+      updateProject,
+      deleteProject,
       toastMessage,
       showToast,
       modalOpen,
@@ -432,7 +453,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       patchEditingTask,
       updateTask,
       deleteTask,
-      approveAiDraft,
+      openTaskById,
     ],
   );
 
@@ -441,23 +462,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       {children}
     </WorkspaceContext.Provider>
   );
-}
-
-function statusLabel(status: TaskStatus) {
-  switch (status) {
-    case "new":
-      return "Mới";
-    case "doing":
-      return "Đang làm";
-    case "review":
-      return "Chờ duyệt";
-    case "done":
-      return "Hoàn thành";
-    case "paused":
-      return "Tạm dừng";
-    default:
-      return status;
-  }
 }
 
 export function useWorkspace() {

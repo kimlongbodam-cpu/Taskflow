@@ -1,229 +1,94 @@
 "use client";
 
-import type { Priority, Project, Task } from "@/platform/types";
-import { Icon } from "@/shared/components/icon";
-import {
-  Avatar,
-  PageHeading,
-  PriorityBadge,
-  StatusBadge,
-} from "@/shared/components/ui";
-import { useMemo } from "react";
+import { DueLabel } from "@/features/tasks/task-card";
+import type { DueState, Task } from "@/platform/types";
+import { Icon, type IconName } from "@/shared/components/icon";
+import { AvatarStack, PageHeading, PriorityBadge } from "@/shared/components/ui";
+import { useMemo, useState } from "react";
+
+type Scope = "mine" | "team";
+
+const SECTIONS: { state: DueState; title: string; empty: string; tone: string }[] = [
+  { state: "overdue", title: "Quá hạn", empty: "Không có việc quá hạn. Tốt lắm!", tone: "red" },
+  { state: "today", title: "Hôm nay", empty: "Hôm nay không có việc đến hạn.", tone: "amber" },
+  { state: "week", title: "7 ngày tới", empty: "Tuần này chưa có việc đến hạn.", tone: "blue" },
+  { state: "none", title: "Chưa đặt hạn", empty: "Mọi việc đều đã có hạn chót.", tone: "gray" },
+  { state: "later", title: "Sau này", empty: "", tone: "gray" },
+];
+
+const PRIORITY_RANK = { P1: 0, P2: 1, P3: 2, P4: 3 } as const;
 
 interface DashboardScreenProps {
+  userId?: string;
   userName?: string;
   tasks: Task[];
-  projects: Project[];
-  loading?: boolean;
+  loading: boolean;
   onCreateTask: () => void;
-  onNavigate: (view: "calendar" | "ai" | "tasks" | "reports" | "projects") => void;
-  onToast: (message: string) => void;
+  onOpenTask: (task: Task) => void;
+  onMarkDone: (task: Task) => void;
 }
 
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+export function DashboardScreen({ userId, userName, tasks, loading, onCreateTask, onOpenTask, onMarkDone }: DashboardScreenProps) {
+  const [scope, setScope] = useState<Scope>("mine");
 
-function endOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
-
-export function DashboardScreen({
-  userName = "bạn",
-  tasks,
-  projects,
-  loading,
-  onCreateTask,
-  onNavigate,
-  onToast,
-}: DashboardScreenProps) {
-  const now = useMemo(() => new Date(), []);
-  const todayStart = startOfDay(now);
-  const todayEnd = endOfDay(now);
-  const weekEnd = endOfDay(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000));
-
-  const openTasks = useMemo(
-    () => tasks.filter((task) => task.status !== "done"),
-    [tasks],
+  const scoped = useMemo(
+    () => (scope === "mine" ? tasks.filter((t) => t.assignees.some((a) => a.id === userId)) : tasks),
+    [scope, tasks, userId],
   );
 
-  const summary = useMemo(() => {
-    let today = 0;
-    let todayDone = 0;
-    let upcoming = 0;
-    let overdue = 0;
-    let nearest: Date | null = null;
-
-    for (const task of tasks) {
-      if (!task.dueAt) continue;
-      const due = new Date(task.dueAt);
-      if (Number.isNaN(due.getTime())) continue;
-
-      const isDone = task.status === "done";
-      if (due >= todayStart && due <= todayEnd) {
-        today += 1;
-        if (isDone) todayDone += 1;
-      }
-      if (!isDone && due > todayEnd && due <= weekEnd) {
-        upcoming += 1;
-      }
-      if (!isDone && due < todayStart) {
-        overdue += 1;
-      }
-      if (!isDone && due >= todayStart) {
-        if (!nearest || due < nearest) nearest = due;
-      }
+  const groups = useMemo(() => {
+    const map = new Map<DueState, Task[]>();
+    for (const task of scoped) {
+      if (task.dueState === "done") continue;
+      const list = map.get(task.dueState) ?? [];
+      list.push(task);
+      map.set(task.dueState, list);
     }
-
-    const riskProjects = projects.filter((p) => p.health === "risk").length;
-    const watching = openTasks.length;
-
-    return {
-      today,
-      todayDone,
-      upcoming,
-      overdue,
-      watching,
-      riskProjects,
-      nearest,
-    };
-  }, [tasks, projects, openTasks, todayStart, todayEnd, weekEnd]);
-
-  const deadlines = useMemo(() => {
-    return openTasks
-      .filter((task) => task.dueAt)
-      .map((task) => ({
-        task,
-        due: new Date(task.dueAt),
-      }))
-      .filter((item) => !Number.isNaN(item.due.getTime()))
-      .filter((item) => item.due <= weekEnd)
-      .sort((a, b) => a.due.getTime() - b.due.getTime())
-      .slice(0, 8)
-      .map(({ task, due }) => {
-        const isOverdue = due < todayStart;
-        const isToday = due >= todayStart && due <= todayEnd;
-        return {
-          id: task.id,
-          day: due.toLocaleDateString("vi-VN", { day: "2-digit" }),
-          month: `TH${due.getMonth() + 1}`,
-          title: task.title,
-          meta: [
-            task.project,
-            task.assignees.map((a) => a.name).join(", "),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          priority: task.priority as Priority,
-          dueLabel: isOverdue
-            ? "Quá hạn"
-            : isToday
-              ? due.toLocaleTimeString("vi-VN", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
-              : due.toLocaleDateString("vi-VN", {
-                  weekday: "short",
-                  day: "2-digit",
-                  month: "2-digit",
-                }),
-          tone: (isOverdue ? "red" : isToday ? "amber" : "gray") as
-            | "red"
-            | "amber"
-            | "gray",
-        };
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        const ad = a.dueAt ? new Date(a.dueAt).getTime() : 0;
+        const bd = b.dueAt ? new Date(b.dueAt).getTime() : 0;
+        return ad - bd || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
       });
-  }, [openTasks, todayStart, todayEnd, weekEnd]);
+    }
+    return map;
+  }, [scoped]);
 
-  const recentTasks = useMemo(() => {
-    return [...tasks]
-      .sort((a, b) => (a.dueAt < b.dueAt ? 1 : -1))
-      .slice(0, 5);
-  }, [tasks]);
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const doneThisWeek = scoped.filter((t) => t.status === "done" && t.completedAt && new Date(t.completedAt).getTime() >= weekAgo).length;
+  const count = (s: DueState) => groups.get(s)?.length ?? 0;
 
-  const weekday = now.toLocaleDateString("vi-VN", { weekday: "long" });
-  const dateLabel = now.toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-
-  const kpis = [
-    {
-      label: "Việc hôm nay",
-      value: String(summary.today),
-      note:
-        summary.today === 0
-          ? "Không có deadline hôm nay"
-          : `${summary.todayDone} đã xong trong ngày`,
-      icon: "tasks" as const,
-      tone: "blue",
-    },
-    {
-      label: "Sắp đến hạn",
-      value: String(summary.upcoming),
-      note: summary.nearest
-        ? `Gần nhất: ${summary.nearest.toLocaleString("vi-VN", {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}`
-        : "Không có trong 7 ngày",
-      icon: "clock" as const,
-      tone: "amber",
-    },
-    {
-      label: "Quá hạn",
-      value: String(summary.overdue),
-      note:
-        summary.overdue === 0
-          ? "Không có task trễ"
-          : "Cần xử lý hoặc gia hạn",
-      icon: "warning" as const,
-      tone: "red",
-    },
-    {
-      label: "Đang mở",
-      value: String(summary.watching),
-      note:
-        summary.riskProjects > 0
-          ? `${summary.riskProjects} dự án rủi ro`
-          : `${projects.length} dự án`,
-      icon: "sparkles" as const,
-      tone: "ai",
-    },
+  const kpis: { label: string; value: number; note: string; tone: string; icon: IconName }[] = [
+    { label: "Quá hạn", value: count("overdue"), note: "Cần xử lý ngay", tone: "red", icon: "warning" },
+    { label: "Đến hạn hôm nay", value: count("today"), note: "Hoàn thành trước cuối ngày", tone: "amber", icon: "clock" },
+    { label: "7 ngày tới", value: count("week"), note: "Sắp tới hạn", tone: "blue", icon: "calendar" },
+    { label: "Đang mở", value: scoped.filter((t) => t.status !== "done").length, note: `${doneThisWeek} việc xong trong 7 ngày qua`, tone: "green", icon: "tasks" },
   ];
+
+  const subtitle =
+    count("overdue") > 0
+      ? `Có ${count("overdue")} việc quá hạn${count("today") ? ` và ${count("today")} việc đến hạn hôm nay` : ""}`
+      : count("today") > 0
+        ? `Có ${count("today")} việc đến hạn hôm nay`
+        : "Không có việc gấp — mọi thứ đang đúng tiến độ";
 
   return (
     <div className="screen-stack">
-      <PageHeading
-        title={`Chào ${userName}, hôm nay là ${weekday}`}
-        subtitle={`${dateLabel} · ${openTasks.length} việc đang mở · ${summary.overdue} quá hạn`}
-      >
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => onNavigate("projects")}
-        >
-          Dự án
-        </button>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => onCreateTask()}
-        >
+      <PageHeading title={`Chào ${userName ?? "bạn"} 👋`} subtitle={loading ? "Đang tải…" : subtitle}>
+        <div className="view-switcher" aria-label="Phạm vi">
+          <button type="button" className={scope === "mine" ? "active" : ""} onClick={() => setScope("mine")}>
+            Việc của tôi
+          </button>
+          <button type="button" className={scope === "team" ? "active" : ""} onClick={() => setScope("team")}>
+            Cả team
+          </button>
+        </div>
+        <button type="button" className="button button-primary" onClick={onCreateTask}>
           <Icon name="plus" size={16} /> Tạo task
         </button>
       </PageHeading>
 
-      {loading ? <p className="toolbar-hint">Đang tải dữ liệu…</p> : null}
-
-      <section className="kpi-grid" aria-label="Chỉ số tổng quan">
+      <section className="kpi-grid" aria-label="Tóm tắt">
         {kpis.map((kpi) => (
           <article className="kpi-card" key={kpi.label}>
             <span className={`kpi-icon kpi-${kpi.tone}`}>
@@ -236,181 +101,53 @@ export function DashboardScreen({
         ))}
       </section>
 
-      <section className="insight-panel">
-        <header className="section-header">
-          <div className="section-title ai-title">
-            <Icon name="sparkles" size={18} />
-            <h2>Theo dõi nhanh</h2>
-          </div>
-          <StatusBadge tone="ai">Từ task & dự án thật</StatusBadge>
-        </header>
-        <div className="insight-row">
-          <span className="insight-icon">
-            <Icon name="warning" size={18} />
-          </span>
-          <div className="insight-content">
-            <p>
-              {summary.overdue > 0 ? (
-                <>
-                  Có <strong>{summary.overdue} task quá hạn</strong>. Ưu tiên
-                  xử lý hoặc cập nhật deadline.
-                </>
-              ) : (
-                <>
-                  Không có task quá hạn. Tiếp tục theo dõi{" "}
-                  <strong>{summary.upcoming}</strong> task sắp đến hạn trong 7
-                  ngày.
-                </>
-              )}
-            </p>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="button button-ai button-sm"
-                onClick={() => onNavigate("tasks")}
-              >
-                Mở Kanban
-              </button>
-              <button
-                type="button"
-                className="button button-ghost button-sm"
-                onClick={() => onNavigate("projects")}
-              >
-                Xem dự án
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="insight-row">
-          <span className="insight-icon">
-            <Icon name="projects" size={18} />
-          </span>
-          <div className="insight-content">
-            <p>
-              Đang có <strong>{projects.length} dự án</strong>
-              {summary.riskProjects > 0
-                ? `, trong đó ${summary.riskProjects} dự án ở trạng thái rủi ro.`
-                : ". Tất cả project đang ổn định."}
-            </p>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="button button-ghost button-sm"
-                onClick={() => onToast("Reminder AI sẽ nối module tuần 5")}
-              >
-                Xem nhắc việc (sắp có)
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="dashboard-grid">
-        <section className="panel">
-          <header className="section-header panel-header">
-            <div className="section-title">
-              <h2>Deadline 7 ngày tới</h2>
-            </div>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => onNavigate("tasks")}
-            >
-              Xem task <Icon name="arrow" size={14} />
-            </button>
-          </header>
-          <div className="deadline-list">
-            {deadlines.length === 0 ? (
-              <p className="field-hint">
-                Không có task sắp đến hạn trong 7 ngày.
-              </p>
+      {SECTIONS.filter((s) => s.state !== "later" || count("later") > 0).map((section) => {
+        const list = groups.get(section.state) ?? [];
+        return (
+          <section className={`panel todo-section todo-${section.tone}`} key={section.state}>
+            <header className="todo-section-head">
+              <h2>{section.title}</h2>
+              <span className="column-count">{list.length}</span>
+            </header>
+            {list.length === 0 ? (
+              <p className="field-hint">{section.empty}</p>
             ) : (
-              deadlines.map((item) => (
-                <article className="deadline-row" key={item.id}>
-                  <span className="date-tile">
-                    <strong>{item.day}</strong>
-                    <small>{item.month}</small>
-                  </span>
-                  <span className="deadline-copy">
-                    <strong>{item.title}</strong>
-                    <small>{item.meta || "Chưa gán"}</small>
-                  </span>
-                  <PriorityBadge priority={item.priority} />
-                  <StatusBadge tone={item.tone}>{item.dueLabel}</StatusBadge>
-                </article>
-              ))
+              <ul className="todo-list">
+                {list.map((task) => (
+                  <li key={task.id} className="todo-row">
+                    <button
+                      type="button"
+                      className="todo-check"
+                      aria-label={`Đánh dấu xong ${task.title}`}
+                      title="Đánh dấu xong"
+                      onClick={() => onMarkDone(task)}
+                    >
+                      <Icon name="check" size={14} />
+                    </button>
+                    <button type="button" className="todo-main" onClick={() => onOpenTask(task)}>
+                      <span className="todo-title">
+                        <span className="task-code">{task.code}</span> {task.title}
+                      </span>
+                      <span className="todo-meta">
+                        <PriorityBadge priority={task.priority} />
+                        {task.project ? <span className="project-chip">⌁ {task.project}</span> : null}
+                        {task.checklistTotal ? (
+                          <span>
+                            ✓ {task.checklistDone ?? 0}/{task.checklistTotal}
+                          </span>
+                        ) : null}
+                        {task.status === "review" ? <span className="badge badge-blue">Chờ duyệt</span> : null}
+                      </span>
+                    </button>
+                    {scope === "team" ? <AvatarStack people={task.assignees} /> : null}
+                    <DueLabel task={task} />
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </section>
-
-        <section className="panel">
-          <header className="section-header panel-header">
-            <div className="section-title">
-              <h2>Task gần đây</h2>
-            </div>
-          </header>
-          <div className="activity-list">
-            {recentTasks.length === 0 ? (
-              <p className="field-hint">Chưa có task. Tạo task đầu tiên.</p>
-            ) : (
-              recentTasks.map((task) => (
-                <article key={task.id}>
-                  {task.assignees[0] ? (
-                    <Avatar person={task.assignees[0]} size="sm" />
-                  ) : (
-                    <span className="activity-ai">
-                      <Icon name="tasks" size={15} />
-                    </span>
-                  )}
-                  <p>
-                    <strong>{task.title}</strong>
-                    <br />
-                    <small>
-                      {statusLabel(task.status)}
-                      {task.project ? ` · ${task.project}` : ""}
-                      {task.dueLabel ? ` · ${task.dueLabel}` : ""}
-                      {(task.commentCount ?? 0) > 0
-                        ? ` · 💬 ${task.commentCount}`
-                        : ""}
-                      {task.mentionedMe ? " · @bạn" : ""}
-                      {(task.labels?.length ?? 0) > 0
-                        ? ` · ${task.labels!.map((l) => l.name).join(", ")}`
-                        : ""}
-                    </small>
-                  </p>
-                  <time>
-                    <PriorityBadge priority={task.priority} />
-                  </time>
-                </article>
-              ))
-            )}
-          </div>
-          <button
-            type="button"
-            className="panel-footer-action"
-            onClick={() => onNavigate("tasks")}
-          >
-            Mở bảng công việc
-          </button>
-        </section>
-      </div>
+          </section>
+        );
+      })}
     </div>
   );
-}
-
-function statusLabel(status: Task["status"]) {
-  switch (status) {
-    case "new":
-      return "Mới";
-    case "doing":
-      return "Đang làm";
-    case "review":
-      return "Chờ duyệt";
-    case "done":
-      return "Hoàn thành";
-    case "paused":
-      return "Tạm dừng";
-    default:
-      return status;
-  }
 }

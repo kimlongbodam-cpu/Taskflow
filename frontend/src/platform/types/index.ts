@@ -1,18 +1,7 @@
-export type ModuleId =
-  | "dashboard"
-  | "tasks"
-  | "projects"
-  | "calendar"
-  | "chat"
-  | "ai"
-  | "reports"
-  | "settings";
+export type ModuleId = "dashboard" | "tasks" | "projects" | "settings";
 
-/** @deprecated Prefer ModuleId */
-export type ViewKey = ModuleId;
-
-export type TaskStatus = "new" | "doing" | "review" | "done" | "paused";
-export type ApiTaskStatus = "NEW" | "DOING" | "REVIEW" | "DONE" | "PAUSED";
+export type TaskStatus = "new" | "doing" | "review" | "done";
+export type ApiTaskStatus = "NEW" | "DOING" | "REVIEW" | "DONE";
 export type Priority = "P1" | "P2" | "P3" | "P4";
 export type OrganizationRole = "ADMIN" | "MANAGER" | "MEMBER";
 
@@ -61,6 +50,9 @@ export interface TaskAttachment {
   downloadUrl?: string;
 }
 
+/** Where a task sits relative to its deadline. */
+export type DueState = "overdue" | "today" | "week" | "later" | "none" | "done";
+
 export interface Task {
   id: string;
   code: string;
@@ -70,11 +62,12 @@ export interface Task {
   assignees: Person[];
   dueLabel: string;
   dueAt: string;
+  dueState: DueState;
   progress?: number;
   project?: string;
   projectId?: string;
-  risk?: string;
-  reminder?: boolean;
+  creatorId?: string;
+  completedAt?: string | null;
   /** Optimistic concurrency for PATCH /tasks/:id */
   version: number;
   description?: string | null;
@@ -82,7 +75,6 @@ export interface Task {
   labels?: TaskLabel[];
   comments?: TaskComment[];
   attachments?: TaskAttachment[];
-  /** Aggregates for board/list without opening task */
   commentCount?: number;
   attachmentCount?: number;
   checklistDone?: number;
@@ -94,42 +86,24 @@ export interface Task {
     createdAt: string;
     mentionedUserIds: string[];
   } | null;
-  /** All user ids mentioned in any comment on this task */
   mentionedUserIds?: string[];
   /** Current user is mentioned (set client-side) */
   mentionedMe?: boolean;
 }
 
-export type ProjectHealth = "on-track" | "risk" | "done";
-export type ProjectHealthApi = "ON_TRACK" | "RISK" | "LATE";
 export type ProjectStatusApi = "ACTIVE" | "PAUSED" | "DONE";
-
-export interface Milestone {
-  id: string;
-  projectId: string;
-  title: string;
-  dueAt: string;
-  dueLabel: string;
-  isDone: boolean;
-  position: number;
-}
 
 export interface Project {
   id: string;
   name: string;
   description: string;
-  department: string;
-  departmentId?: string;
   progress: number;
-  health: ProjectHealth;
-  status?: ProjectStatusApi;
+  status: ProjectStatusApi;
   dueAt?: string;
   dueLabel: string;
   taskSummary: string;
-  members: Person[];
-  ownerId?: string;
-  milestones?: Milestone[];
-  followUp?: string;
+  taskStats: { total: number; done: number; open: number; overdue: number };
+  owner: Person;
 }
 
 export interface ApiProject {
@@ -138,32 +112,15 @@ export interface ApiProject {
   name: string;
   description: string | null;
   status: ProjectStatusApi;
-  health: ProjectHealthApi;
   progress: number;
-  startAt: string | null;
   dueAt: string | null;
-  department: { id: string; name: string } | null;
   owner: {
     id: string;
     name: string;
     email: string;
     avatar: string | null;
   };
-  milestones: ApiMilestone[];
-  taskStats: { total: number; done: number; open: number };
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ApiMilestone {
-  id: string;
-  organizationId: string;
-  projectId: string;
-  title: string;
-  dueAt: string;
-  doneAt: string | null;
-  position: number;
-  isDone: boolean;
+  taskStats: { total: number; done: number; open: number; overdue: number };
   createdAt: string;
   updatedAt: string;
 }
@@ -171,108 +128,9 @@ export interface ApiMilestone {
 export interface CreateProjectInput {
   name: string;
   description?: string;
-  departmentId?: string;
   ownerId?: string;
-  startAt?: string;
   dueAt?: string;
   status?: ProjectStatusApi;
-  health?: ProjectHealthApi;
-}
-
-export type ChannelTypeApi = "DIRECT" | "DEPARTMENT" | "CUSTOM" | "TASK";
-export type MessageAuthorTypeApi = "USER" | "SYSTEM" | "AI";
-
-export interface ChatChannel {
-  id: string;
-  name: string;
-  type: ChannelTypeApi;
-  memberCount: number;
-  lastMessage: ChatMessage | null;
-  lastReadMessageId?: string | null;
-  /** Display label (peer name for DIRECT) */
-  displayName?: string;
-  peer?: Person | null;
-}
-
-export interface ChatMessage {
-  id: string;
-  channelId?: string;
-  author: Person | "ai";
-  body: string;
-  time: string;
-  createdAt?: string;
-  mine?: boolean;
-  draft?: AiTaskDraft;
-}
-
-export interface AiTaskDraft {
-  id: string;
-  title: string;
-  assignee: Person;
-  deadline: string;
-  priority: Priority;
-  reminder: string;
-  status: "pending" | "approved" | "rejected";
-  assigneeId?: string | null;
-  sourceMessageId?: string;
-}
-
-export interface ApiChatMessage {
-  id: string;
-  organizationId: string;
-  channelId: string;
-  authorType: MessageAuthorTypeApi;
-  author: {
-    id: string;
-    name: string;
-    email: string;
-    avatar: string | null;
-  } | null;
-  body: string;
-  metadata?: {
-    draft?: {
-      id: string;
-      title: string;
-      priority: Priority;
-      assigneeId?: string | null;
-      assignee?: {
-        id: string;
-        name: string;
-        email: string;
-        avatar: string | null;
-      } | null;
-      deadline: string;
-      reminder: string;
-      status: "pending" | "approved" | "rejected";
-      sourceMessageId?: string;
-    };
-  } | null;
-  replyToId?: string | null;
-  createdAt: string;
-}
-
-export interface ApiChatChannel {
-  id: string;
-  name: string;
-  type: ChannelTypeApi;
-  memberCount: number;
-  lastMessage: ApiChatMessage | null;
-  lastReadMessageId?: string | null;
-  displayName?: string;
-  peer?: {
-    id: string;
-    name: string;
-    email: string;
-    avatar: string | null;
-  } | null;
-}
-
-export interface ReminderLog {
-  id: string;
-  action: string;
-  channel: string;
-  time: string;
-  status: "sent" | "scheduled" | "failed" | "pending";
 }
 
 export interface AuthUser {
@@ -305,7 +163,7 @@ export interface TokenPair {
   tokenType: string;
 }
 
-export type MembershipStatusApi = "INVITED" | "ACTIVE" | "SUSPENDED";
+export type MembershipStatusApi = "ACTIVE" | "SUSPENDED";
 
 export interface OrgMember {
   id: string;
@@ -316,23 +174,6 @@ export interface OrgMember {
   status?: MembershipStatusApi;
   joinedAt?: string | null;
   temporaryPassword?: string;
-}
-
-export interface Department {
-  id: string;
-  name: string;
-  parentId?: string | null;
-  parent?: { id: string; name: string } | null;
-  managerId?: string | null;
-  manager?: {
-    id: string;
-    name: string;
-    email: string;
-    avatar?: string | null;
-  } | null;
-  projectCount?: number;
-  taskCount?: number;
-  childCount?: number;
 }
 
 export interface OrganizationInfo {
@@ -347,16 +188,15 @@ export interface OrganizationInfo {
 export interface ApiTask {
   id: string;
   organizationId: string;
+  number: number;
   title: string;
   description: string | null;
   status: ApiTaskStatus;
   priority: Priority;
   progress: number;
   dueAt: string | null;
-  source: string;
   version: number;
   project: { id: string; name: string } | null;
-  department: { id: string; name: string } | null;
   creator: { id: string; name: string };
   assignees: Array<{
     id: string;
@@ -373,14 +213,9 @@ export interface ApiTask {
   attachmentCount?: number;
   checklistDone?: number;
   checklistTotal?: number;
-  lastComment?: {
-    id: string;
-    body: string;
-    authorName: string;
-    createdAt: string;
-    mentionedUserIds: string[];
-  } | null;
+  lastComment?: Task["lastComment"];
   mentionedUserIds?: string[];
+  completedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -392,5 +227,4 @@ export interface CreateTaskInput {
   dueAt?: string;
   assigneeIds: string[];
   projectId?: string;
-  departmentId?: string;
 }
