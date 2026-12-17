@@ -98,6 +98,16 @@ export async function uploadAttachment(taskId: string, file: File) {
   return json.data;
 }
 
+export async function addLinkAttachment(
+  taskId: string,
+  body: { url: string; label?: string },
+) {
+  return apiRequest<TaskAttachment>(`/tasks/${taskId}/attachments/link`, {
+    method: "POST",
+    body,
+  });
+}
+
 export async function deleteAttachment(taskId: string, attachmentId: string) {
   return apiRequest<{ id: string; deleted: boolean }>(
     `/tasks/${taskId}/attachments/${attachmentId}`,

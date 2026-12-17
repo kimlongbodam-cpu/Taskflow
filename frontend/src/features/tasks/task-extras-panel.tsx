@@ -2,6 +2,7 @@
 
 import {
   addChecklistItem,
+  addLinkAttachment,
   addComment,
   deleteAttachment,
   deleteChecklistItem,
@@ -48,6 +49,9 @@ export function TaskExtrasPanel({
   );
   const [checkTitle, setCheckTitle] = useState("");
   const [commentBody, setCommentBody] = useState("");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -96,7 +100,9 @@ export function TaskExtrasPanel({
       setChecklist(next);
       const done = next.filter((c) => c.isDone).length;
       const progress =
-        next.length > 0 ? Math.round((done / next.length) * 100) : task.progress;
+        next.length > 0
+          ? Math.round((done / next.length) * 100)
+          : task.progress;
       onTaskPatch({ checklist: next, progress });
     } catch (error) {
       onToast(formatApiError(error, "Không cập nhật checklist"));
@@ -158,6 +164,30 @@ export function TaskExtrasPanel({
       onToast(`Đã đính kèm ${data.fileName}`);
     } catch (error) {
       onToast(error instanceof Error ? error.message : "Upload thất bại");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAddLink() {
+    let url = linkUrl.trim();
+    if (!url || busy) return;
+    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    setBusy(true);
+    try {
+      const { data } = await addLinkAttachment(task.id, {
+        url,
+        label: linkLabel.trim() || undefined,
+      });
+      const next = [data, ...attachments];
+      setAttachments(next);
+      onTaskPatch({ attachments: next });
+      setLinkUrl("");
+      setLinkLabel("");
+      setLinkOpen(false);
+      onToast("Đã thêm link");
+    } catch (error) {
+      onToast(formatApiError(error, "Không thêm được link"));
     } finally {
       setBusy(false);
     }
@@ -293,24 +323,36 @@ export function TaskExtrasPanel({
 
       {/* Attachments */}
       <div className="field">
-        <span>File đính kèm</span>
+        <span>File & link đính kèm</span>
         <ul className="attachment-list">
           {attachments.length === 0 ? (
-            <li className="field-hint">Chưa có file.</li>
+            <li className="field-hint">Chưa có file hay link.</li>
           ) : (
             attachments.map((att) => (
               <li key={att.id}>
-                <button
-                  type="button"
-                  className="attachment-link"
-                  onClick={() => downloadAttachment(att)}
-                >
-                  📎 {att.fileName}
-                  <small>
-                    {" "}
-                    ({Math.max(1, Math.round(att.sizeBytes / 1024))} KB)
-                  </small>
-                </button>
+                {att.url ? (
+                  <a
+                    className="attachment-link"
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={att.url}
+                  >
+                    🔗 {att.fileName}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="attachment-link"
+                    onClick={() => downloadAttachment(att)}
+                  >
+                    📎 {att.fileName}
+                    <small>
+                      {" "}
+                      ({Math.max(1, Math.round(att.sizeBytes / 1024))} KB)
+                    </small>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="checklist-remove"
@@ -322,18 +364,73 @@ export function TaskExtrasPanel({
             ))
           )}
         </ul>
-        <label className="button button-secondary button-sm file-upload-btn">
-          Chọn file…
-          <input
-            type="file"
-            hidden
-            disabled={busy}
-            onChange={(e) => {
-              void handleUpload(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        {linkOpen ? (
+          <div className="attachment-link-form">
+            <input
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="Dán link: Google Drive, Canva, bài đăng…"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleAddLink();
+                }
+              }}
+            />
+            <input
+              value={linkLabel}
+              onChange={(e) => setLinkLabel(e.target.value)}
+              placeholder="Tên hiển thị (không bắt buộc)"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleAddLink();
+                }
+              }}
+            />
+            <div className="attachment-link-actions">
+              <button
+                type="button"
+                className="button button-secondary button-sm"
+                onClick={() => setLinkOpen(false)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="button button-primary button-sm"
+                disabled={!linkUrl.trim() || busy}
+                onClick={() => void handleAddLink()}
+              >
+                Thêm link
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <div className="attachment-buttons">
+          <label className="button button-secondary button-sm file-upload-btn">
+            Chọn file…
+            <input
+              type="file"
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                void handleUpload(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {!linkOpen ? (
+            <button
+              type="button"
+              className="button button-secondary button-sm"
+              onClick={() => setLinkOpen(true)}
+            >
+              🔗 Thêm link
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Comments */}
@@ -349,9 +446,7 @@ export function TaskExtrasPanel({
                 <div>
                   <header>
                     <strong>{c.author.name}</strong>
-                    <time>
-                      {new Date(c.createdAt).toLocaleString("vi-VN")}
-                    </time>
+                    <time>{new Date(c.createdAt).toLocaleString("vi-VN")}</time>
                   </header>
                   <p>{renderMentions(c.body)}</p>
                   {c.mentionedUserIds?.length ? (

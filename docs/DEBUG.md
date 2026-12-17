@@ -51,7 +51,7 @@ node dist-run\main.js
 
 | # | Check |
 |---|---|
-| 1 | Email/password seed: `minh@teamflow.local` / `TeamFlow@123` |
+| 1 | Email/password seed: `long@teamflow.local` / `TeamFlow@123` |
 | 2 | DB seed đã chạy? `npx prisma db seed` trong `backend` |
 | 3 | Đúng database trong `DATABASE_URL` |
 
@@ -152,7 +152,7 @@ Socket events hữu ích: `message.created`, `channel.created`.
 Invoke-RestMethod http://localhost:4000/api/v1/health
 Invoke-RestMethod http://localhost:4000/api/v1/auth/login -Method POST `
   -ContentType "application/json" `
-  -Body '{"email":"minh@teamflow.local","password":"TeamFlow@123"}'
+  -Body '{"email":"long@teamflow.local","password":"TeamFlow@123"}'
 ```
 
 ---

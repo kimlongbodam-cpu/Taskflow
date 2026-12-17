@@ -100,23 +100,24 @@ enum ReminderStatus {
 }
 
 model User {
-  id           String      @id @default(uuid()) @db.Uuid
-  email        String      @unique
-  passwordHash String      @map("password_hash")
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String     @map("password_hash")
   name         String
   avatar       String?
-  status       UserStatus  @default(ACTIVE)
-  createdAt    DateTime    @default(now()) @map("created_at")
-  updatedAt    DateTime    @updatedAt @map("updated_at")
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  memberships       OrganizationMember[]
-  managedDepartments Department[]          @relation("DepartmentManager")
-  ownedProjects      Project[]             @relation("ProjectOwner")
-  createdTasks       Task[]                @relation("TaskCreator")
-  taskAssignments    TaskAssignee[]        @relation("TaskAssigneeUser")
-  assignmentsMade    TaskAssignee[]        @relation("TaskAssignedBy")
-  taskComments       TaskComment[]         @relation("TaskCommentAuthor")
-  taskAttachments    TaskAttachment[]      @relation("TaskAttachmentUploader")
+  memberships        OrganizationMember[]
+  managedDepartments Department[]         @relation("DepartmentManager")
+  ownedProjects      Project[]            @relation("ProjectOwner")
+  createdTasks       Task[]               @relation("TaskCreator")
+  taskAssignments    TaskAssignee[]       @relation("TaskAssigneeUser")
+  assignmentsMade    TaskAssignee[]       @relation("TaskAssignedBy")
+  taskComments       TaskComment[]        @relation("TaskCommentAuthor")
+  taskAttachments    TaskAttachment[]     @relation("TaskAttachmentUploader")
+  taskResults        TaskResult[]         @relation("TaskResultAuthor")
   refreshTokens      RefreshToken[]
   idempotencyKeys    IdempotencyKey[]
   channelMemberships ChannelMember[]
@@ -136,36 +137,37 @@ model Organization {
   createdAt DateTime           @default(now()) @map("created_at")
   updatedAt DateTime           @updatedAt @map("updated_at")
 
-  members          OrganizationMember[]
-  departments      Department[]
-  projects         Project[]
-  milestones       Milestone[]
-  tasks            Task[]
-  taskAssignees    TaskAssignee[]
-  checklistItems   ChecklistItem[]
-  labels           Label[]
-  taskLabels       TaskLabel[]
-  taskComments     TaskComment[]
-  taskAttachments  TaskAttachment[]
-  auditLogs        AuditLog[]
-  outboxEvents     OutboxEvent[]
-  idempotencyKeys  IdempotencyKey[]
-  channels         Channel[]
-  channelMembers   ChannelMember[]
-  messages         Message[]
-  reminders        Reminder[]
-  notifications    Notification[]
+  members         OrganizationMember[]
+  departments     Department[]
+  projects        Project[]
+  milestones      Milestone[]
+  tasks           Task[]
+  taskAssignees   TaskAssignee[]
+  checklistItems  ChecklistItem[]
+  labels          Label[]
+  taskLabels      TaskLabel[]
+  taskComments    TaskComment[]
+  taskAttachments TaskAttachment[]
+  taskResults     TaskResult[]
+  auditLogs       AuditLog[]
+  outboxEvents    OutboxEvent[]
+  idempotencyKeys IdempotencyKey[]
+  channels        Channel[]
+  channelMembers  ChannelMember[]
+  messages        Message[]
+  reminders       Reminder[]
+  notifications   Notification[]
 
   @@map("organizations")
 }
 
 model Channel {
   id             String      @id @default(uuid()) @db.Uuid
-  organizationId String      @db.Uuid @map("organization_id")
+  organizationId String      @map("organization_id") @db.Uuid
   name           String
   type           ChannelType @default(CUSTOM)
-  departmentId   String?     @db.Uuid @map("department_id")
-  taskId         String?     @db.Uuid @map("task_id")
+  departmentId   String?     @map("department_id") @db.Uuid
+  taskId         String?     @map("task_id") @db.Uuid
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
@@ -180,10 +182,10 @@ model Channel {
 }
 
 model ChannelMember {
-  organizationId    String   @db.Uuid @map("organization_id")
-  channelId         String   @db.Uuid @map("channel_id")
-  userId            String   @db.Uuid @map("user_id")
-  lastReadMessageId String?  @db.Uuid @map("last_read_message_id")
+  organizationId    String   @map("organization_id") @db.Uuid
+  channelId         String   @map("channel_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  lastReadMessageId String?  @map("last_read_message_id") @db.Uuid
   joinedAt          DateTime @default(now()) @map("joined_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -197,13 +199,13 @@ model ChannelMember {
 
 model Message {
   id             String            @id @default(uuid()) @db.Uuid
-  organizationId String            @db.Uuid @map("organization_id")
-  channelId      String            @db.Uuid @map("channel_id")
+  organizationId String            @map("organization_id") @db.Uuid
+  channelId      String            @map("channel_id") @db.Uuid
   authorType     MessageAuthorType @default(USER) @map("author_type")
-  authorId       String?           @db.Uuid @map("author_id")
+  authorId       String?           @map("author_id") @db.Uuid
   body           String
   metadata       Json?
-  replyToId      String?           @db.Uuid @map("reply_to_id")
+  replyToId      String?           @map("reply_to_id") @db.Uuid
   createdAt      DateTime          @default(now()) @map("created_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -216,9 +218,9 @@ model Message {
 
 model Reminder {
   id             String          @id @default(uuid()) @db.Uuid
-  organizationId String          @db.Uuid @map("organization_id")
-  taskId         String          @db.Uuid @map("task_id")
-  userId         String          @db.Uuid @map("user_id")
+  organizationId String          @map("organization_id") @db.Uuid
+  taskId         String          @map("task_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
   ruleKey        String          @map("rule_key")
   remindAt       DateTime        @map("remind_at")
   channel        ReminderChannel @default(INAPP)
@@ -243,8 +245,8 @@ model Reminder {
 
 model Notification {
   id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid @map("organization_id")
-  userId         String    @db.Uuid @map("user_id")
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
   type           String
   title          String
   body           String
@@ -263,13 +265,13 @@ model Notification {
 }
 
 model OrganizationMember {
-  organizationId String             @db.Uuid @map("organization_id")
-  userId         String             @db.Uuid @map("user_id")
-  role           OrganizationRole   @default(MEMBER)
-  status         MembershipStatus   @default(INVITED)
-  joinedAt       DateTime?          @map("joined_at")
-  createdAt      DateTime           @default(now()) @map("created_at")
-  updatedAt      DateTime           @updatedAt @map("updated_at")
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  role           OrganizationRole @default(MEMBER)
+  status         MembershipStatus @default(INVITED)
+  joinedAt       DateTime?        @map("joined_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -281,10 +283,10 @@ model OrganizationMember {
 
 model Department {
   id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid @map("organization_id")
+  organizationId String   @map("organization_id") @db.Uuid
   name           String
-  parentId       String?  @db.Uuid @map("parent_id")
-  managerId      String?  @db.Uuid @map("manager_id")
+  parentId       String?  @map("parent_id") @db.Uuid
+  managerId      String?  @map("manager_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -303,9 +305,9 @@ model Department {
 
 model Project {
   id             String        @id @default(uuid()) @db.Uuid
-  organizationId String        @db.Uuid @map("organization_id")
-  departmentId   String?       @db.Uuid @map("department_id")
-  ownerId        String        @db.Uuid @map("owner_id")
+  organizationId String        @map("organization_id") @db.Uuid
+  departmentId   String?       @map("department_id") @db.Uuid
+  ownerId        String        @map("owner_id") @db.Uuid
   name           String
   description    String?
   startAt        DateTime?     @map("start_at")
@@ -330,8 +332,8 @@ model Project {
 
 model Milestone {
   id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid @map("organization_id")
-  projectId      String    @db.Uuid @map("project_id")
+  organizationId String    @map("organization_id") @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
   title          String
   dueAt          DateTime  @map("due_at")
   doneAt         DateTime? @map("done_at")
@@ -350,11 +352,11 @@ model Milestone {
 
 model Task {
   id              String       @id @default(uuid()) @db.Uuid
-  organizationId  String       @db.Uuid @map("organization_id")
-  projectId       String?      @db.Uuid @map("project_id")
-  milestoneId     String?      @db.Uuid @map("milestone_id")
-  departmentId    String?      @db.Uuid @map("department_id")
-  creatorId       String       @db.Uuid @map("creator_id")
+  organizationId  String       @map("organization_id") @db.Uuid
+  projectId       String?      @map("project_id") @db.Uuid
+  milestoneId     String?      @map("milestone_id") @db.Uuid
+  departmentId    String?      @map("department_id") @db.Uuid
+  creatorId       String       @map("creator_id") @db.Uuid
   title           String
   description     String?
   status          TaskStatus   @default(NEW)
@@ -362,22 +364,23 @@ model Task {
   progress        Int          @default(0)
   dueAt           DateTime?    @map("due_at")
   source          TaskSource   @default(MANUAL)
-  sourceMessageId String?      @db.Uuid @map("source_message_id")
+  sourceMessageId String?      @map("source_message_id") @db.Uuid
   version         Int          @default(1)
   deletedAt       DateTime?    @map("deleted_at")
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project?        @relation(fields: [organizationId, projectId], references: [organizationId, id])
-  milestone    Milestone?      @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
-  department   Department?     @relation(fields: [organizationId, departmentId], references: [organizationId, id])
-  creator      User            @relation("TaskCreator", fields: [creatorId], references: [id])
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?         @relation(fields: [organizationId, projectId], references: [organizationId, id])
+  milestone    Milestone?       @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  department   Department?      @relation(fields: [organizationId, departmentId], references: [organizationId, id])
+  creator      User             @relation("TaskCreator", fields: [creatorId], references: [id])
   assignees    TaskAssignee[]
   checklist    ChecklistItem[]
   labels       TaskLabel[]
   comments     TaskComment[]
   attachments  TaskAttachment[]
+  results      TaskResult[]
   reminders    Reminder[]
 
   @@unique([organizationId, id])
@@ -389,10 +392,10 @@ model Task {
 }
 
 model TaskAssignee {
-  organizationId String   @db.Uuid @map("organization_id")
-  taskId         String   @db.Uuid @map("task_id")
-  userId         String   @db.Uuid @map("user_id")
-  assignedBy     String   @db.Uuid @map("assigned_by")
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  assignedBy     String   @map("assigned_by") @db.Uuid
   assignedAt     DateTime @default(now()) @map("assigned_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -407,8 +410,8 @@ model TaskAssignee {
 
 model ChecklistItem {
   id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid @map("organization_id")
-  taskId         String   @db.Uuid @map("task_id")
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
   title          String
   isDone         Boolean  @default(false) @map("is_done")
   position       Int      @default(0)
@@ -425,7 +428,7 @@ model ChecklistItem {
 
 model Label {
   id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid @map("organization_id")
+  organizationId String   @map("organization_id") @db.Uuid
   name           String
   color          String   @default("#4f46e5")
   createdAt      DateTime @default(now()) @map("created_at")
@@ -440,9 +443,9 @@ model Label {
 }
 
 model TaskLabel {
-  organizationId String @db.Uuid @map("organization_id")
-  taskId         String @db.Uuid @map("task_id")
-  labelId        String @db.Uuid @map("label_id")
+  organizationId String @map("organization_id") @db.Uuid
+  taskId         String @map("task_id") @db.Uuid
+  labelId        String @map("label_id") @db.Uuid
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task         Task         @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Cascade)
@@ -455,9 +458,9 @@ model TaskLabel {
 
 model TaskComment {
   id               String   @id @default(uuid()) @db.Uuid
-  organizationId   String   @db.Uuid @map("organization_id")
-  taskId           String   @db.Uuid @map("task_id")
-  authorId         String   @db.Uuid @map("author_id")
+  organizationId   String   @map("organization_id") @db.Uuid
+  taskId           String   @map("task_id") @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
   body             String
   mentionedUserIds String[] @default([]) @map("mentioned_user_ids")
   createdAt        DateTime @default(now()) @map("created_at")
@@ -474,27 +477,57 @@ model TaskComment {
 
 model TaskAttachment {
   id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid @map("organization_id")
-  taskId         String   @db.Uuid @map("task_id")
-  uploaderId     String   @db.Uuid @map("uploader_id")
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  uploaderId     String   @map("uploader_id") @db.Uuid
   fileName       String   @map("file_name")
   mimeType       String   @map("mime_type")
   sizeBytes      Int      @map("size_bytes")
   storagePath    String   @map("storage_path")
+  /// Set for link attachments (no stored bytes): the external URL to open.
+  url            String?
+  /// Set when the file belongs to a result update instead of the task's general files.
+  resultId       String?  @map("result_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   task         Task         @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Cascade)
   uploader     User         @relation("TaskAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  result       TaskResult?  @relation(fields: [resultId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, id])
   @@index([organizationId, taskId, createdAt])
+  @@index([resultId])
   @@map("task_attachments")
+}
+
+/// A result update posted on a task: what was achieved, links, KPI numbers and files.
+model TaskResult {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  authorId       String   @map("author_id") @db.Uuid
+  note           String?
+  /// [{ label, url }]
+  links          Json     @default("[]")
+  /// [{ name, value, unit }]
+  metrics        Json     @default("[]")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  task         Task             @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Cascade)
+  author       User             @relation("TaskResultAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  attachments  TaskAttachment[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, taskId, createdAt])
+  @@map("task_results")
 }
 
 model RefreshToken {
   id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid @map("user_id")
+  userId    String    @map("user_id") @db.Uuid
   tokenHash String    @unique @map("token_hash")
   expiresAt DateTime  @map("expires_at")
   revokedAt DateTime? @map("revoked_at")
@@ -508,9 +541,9 @@ model RefreshToken {
 
 model AuditLog {
   id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @db.Uuid @map("organization_id")
+  organizationId String    @map("organization_id") @db.Uuid
   actorType      ActorType @map("actor_type")
-  actorId        String?   @db.Uuid @map("actor_id")
+  actorId        String?   @map("actor_id") @db.Uuid
   actionType     String    @map("action_type")
   entityType     String    @map("entity_type")
   entityId       String    @map("entity_id")
@@ -526,7 +559,7 @@ model AuditLog {
 
 model OutboxEvent {
   id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @db.Uuid @map("organization_id")
+  organizationId String       @map("organization_id") @db.Uuid
   eventType      String       @map("event_type")
   aggregateType  String       @map("aggregate_type")
   aggregateId    String       @map("aggregate_id")
@@ -546,8 +579,8 @@ model OutboxEvent {
 
 model IdempotencyKey {
   id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid @map("organization_id")
-  userId         String   @db.Uuid @map("user_id")
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
   key            String
   route          String
   requestHash    String   @map("request_hash")

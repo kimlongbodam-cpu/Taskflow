@@ -56,3 +56,15 @@ export class CreateCommentDto {
   @MaxLength(4000)
   body!: string;
 }
+
+export class AddLinkAttachmentDto {
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/^https?:\/\/\S+$/i, { message: "Link phải bắt đầu bằng http:// hoặc https://" })
+  url!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  label?: string;
+}

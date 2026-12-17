@@ -12,7 +12,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/dashboard";
 
-  const [email, setEmail] = useState("minh@teamflow.local");
+  const [email, setEmail] = useState("long@teamflow.local");
   const [password, setPassword] = useState("TeamFlow@123");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -35,7 +35,7 @@ function LoginForm() {
       setError(
         formatApiError(
           err,
-          "Không kết nối được API. Hãy chạy backend tại http://localhost:4000",
+          "Không kết nối được máy chủ API. Vui lòng thử lại sau ít phút.",
           { alwaysShowMeta: true },
         ),
       );
@@ -93,8 +93,9 @@ function LoginForm() {
         </form>
 
         <footer className="login-hint">
-          <strong>Tài khoản demo</strong>
-          <span>minh@teamflow.local · TeamFlow@123 (Admin)</span>
+          <strong>Tài khoản</strong>
+          <span>long@teamflow.local · TeamFlow@123 (Quản trị)</span>
+          <span>quyen@teamflow.local · TeamFlow@123 (Quản lý dự án)</span>
         </footer>
       </section>
     </div>

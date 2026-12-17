@@ -1,6 +1,7 @@
 "use client";
 
 import { MilestoneModal } from "@/features/projects/milestone-modal";
+import { ProjectResultsSection } from "@/features/projects/project-results-section";
 import {
   ProjectEditModal,
   type ProjectEditInput,
@@ -496,6 +497,13 @@ export function ProjectDetailScreen({
           ) : null}
         </section>
       </div>
+
+      <ProjectResultsSection
+        projectId={project.id}
+        tasks={tasks}
+        onOpenTask={onEditTask}
+        onToast={onToast}
+      />
 
       <MilestoneModal
         open={milestoneOpen}

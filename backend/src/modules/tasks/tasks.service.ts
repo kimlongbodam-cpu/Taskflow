@@ -77,6 +77,7 @@ const taskInclude = {
     },
   },
   attachments: {
+    where: { resultId: null },
     orderBy: { createdAt: "desc" as const },
     take: 30,
     include: {
@@ -628,6 +629,7 @@ export class TasksService {
       })),
       attachments: (task.attachments ?? []).map((a) => ({
         id: a.id,
+        url: a.url ?? null,
         fileName: a.fileName,
         mimeType: a.mimeType,
         sizeBytes: a.sizeBytes,

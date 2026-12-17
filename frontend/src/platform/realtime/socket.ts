@@ -1,7 +1,12 @@
 "use client";
 
-import { io, type Socket } from "socket.io-client";
+import { io, type Socket as IoSocket } from "socket.io-client";
 import { readSession } from "@/platform/auth/session";
+import { NativeSocket } from "./native-socket";
+
+/** socket.io (Nest backend) or a plain WebSocket (Cloudflare Workers backend). */
+type Socket = IoSocket | NativeSocket;
+const TRANSPORT = process.env.NEXT_PUBLIC_REALTIME_TRANSPORT === "ws" ? "ws" : "socket.io";
 
 export type RealtimeEnvelope<T = unknown> = {
   eventId: string;
@@ -54,7 +59,7 @@ function wireCoreListeners(s: Socket) {
 
   s.on("connect_error", (err) => {
     // eslint-disable-next-line no-console
-    console.warn("[realtime] connect_error", err.message);
+    console.warn("[realtime] connect_error", (err as Error).message);
   });
 
   s.on("realtime.ready", (payload) => {
@@ -98,15 +103,18 @@ export function connectRealtime() {
     socket = null;
   }
 
-  socket = io(`${WS_BASE}${NAMESPACE}`, {
-    path: "/socket.io",
-    transports: ["websocket", "polling"],
-    autoConnect: true,
-    reconnection: true,
-    reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    auth,
-  });
+  socket =
+    TRANSPORT === "ws"
+      ? new NativeSocket(`${WS_BASE.replace(/^http/, "ws")}${NAMESPACE}`, auth)
+      : io(`${WS_BASE}${NAMESPACE}`, {
+          path: "/socket.io",
+          transports: ["websocket", "polling"],
+          autoConnect: true,
+          reconnection: true,
+          reconnectionAttempts: Infinity,
+          reconnectionDelay: 1000,
+          auth,
+        });
 
   wireCoreListeners(socket);
 

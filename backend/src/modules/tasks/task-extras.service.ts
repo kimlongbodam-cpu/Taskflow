@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { PrismaService } from "@/platform/database/prisma.service";
 import {
+  AddLinkAttachmentDto,
   CreateChecklistItemDto,
   CreateCommentDto,
   CreateLabelDto,
@@ -305,7 +306,7 @@ export class TaskExtrasService {
   async listAttachments(organizationId: string, taskId: string) {
     await this.assertTask(organizationId, taskId);
     const rows = await this.prisma.taskAttachment.findMany({
-      where: { organizationId, taskId },
+      where: { organizationId, taskId, resultId: null },
       orderBy: { createdAt: "desc" },
       include: {
         uploader: {
@@ -378,11 +379,36 @@ export class TaskExtrasService {
     return this.presentAttachment(row);
   }
 
+  /** A link "attachment": stored as a row with a URL and no file bytes. */
+  async addLinkAttachment(
+    organizationId: string,
+    taskId: string,
+    uploaderId: string,
+    dto: AddLinkAttachmentDto,
+  ) {
+    await this.assertTask(organizationId, taskId);
+    const url = dto.url.trim();
+    const row = await this.prisma.taskAttachment.create({
+      data: {
+        organizationId,
+        taskId,
+        uploaderId,
+        fileName: dto.label?.trim() || linkTitle(url),
+        mimeType: "text/uri-list",
+        sizeBytes: 0,
+        storagePath: "",
+        url,
+      },
+      include: { uploader: { select: { id: true, name: true } } },
+    });
+    return this.presentAttachment(row);
+  }
+
   async getAttachmentFile(organizationId: string, attachmentId: string) {
     const row = await this.prisma.taskAttachment.findFirst({
       where: { id: attachmentId, organizationId },
     });
-    if (!row || !existsSync(row.storagePath)) {
+    if (!row || !row.storagePath || !existsSync(row.storagePath)) {
       throw new NotFoundException({
         code: "ATTACHMENT_NOT_FOUND",
         message: "File không tồn tại",
@@ -407,7 +433,7 @@ export class TaskExtrasService {
     }
     await this.prisma.taskAttachment.delete({ where: { id: attachmentId } });
     try {
-      if (existsSync(row.storagePath)) unlinkSync(row.storagePath);
+      if (row.storagePath && existsSync(row.storagePath)) unlinkSync(row.storagePath);
     } catch {
       /* ignore fs */
     }
@@ -420,10 +446,12 @@ export class TaskExtrasService {
     mimeType: string;
     sizeBytes: number;
     createdAt: Date;
+    url?: string | null;
     uploader?: { id: string; name: string };
   }) {
     return {
       id: row.id,
+      url: row.url ?? null,
       fileName: row.fileName,
       mimeType: row.mimeType,
       sizeBytes: row.sizeBytes,
@@ -447,6 +475,16 @@ export class TaskExtrasService {
       data: defaults.map((d) => ({ organizationId, ...d })),
       skipDuplicates: true,
     });
+  }
+}
+
+function linkTitle(url: string) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.length > 40 ? `${u.pathname.slice(0, 40)}…` : u.pathname;
+    return `${u.hostname}${path === "/" ? "" : path}`;
+  } catch {
+    return url.slice(0, 180);
   }
 }
 

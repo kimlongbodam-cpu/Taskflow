@@ -12,6 +12,7 @@ import type {
 import { Avatar } from "@/shared/components/ui";
 import { Icon } from "@/shared/components/icon";
 import { TaskExtrasPanel } from "@/features/tasks/task-extras-panel";
+import { TaskResultsPanel } from "@/features/tasks/task-results-panel";
 import { useEffect, useState } from "react";
 
 export interface TaskEditPayload {
@@ -295,17 +296,21 @@ export function TaskEditModal({
             />
           </label>
 
+          <TaskResultsPanel
+            taskId={currentTask.id}
+            onToast={onToast ?? (() => undefined)}
+          />
+
           <TaskExtrasPanel
             task={currentTask}
             members={members}
             onToast={onToast ?? (() => undefined)}
             onTaskPatch={(patch) => {
-              setDetail((d) => {
-                const base = d ?? currentTask;
-                const next = { ...base, ...patch };
-                onTaskLocalUpdate?.(next);
-                return next;
-              });
+              // Update the parent outside the state updater: calling it inside makes React
+              // set state on WorkspaceProvider while rendering this modal.
+              const next = { ...currentTask, ...patch };
+              setDetail(next);
+              onTaskLocalUpdate?.(next);
             }}
           />
         </div>
