@@ -197,6 +197,11 @@ export function TaskBoard({
                     {task.project ? (
                       <span className="project-chip">⌁ {task.project}</span>
                     ) : null}
+                    {task.milestone ? (
+                      <span className="milestone-chip" title="Milestone">
+                        ◆ {task.milestone}
+                      </span>
+                    ) : null}
                     {task.labels && task.labels.length > 0 ? (
                       <div className="task-card-labels">
                         {task.labels.slice(0, 4).map((label) => (

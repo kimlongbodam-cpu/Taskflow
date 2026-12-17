@@ -341,6 +341,7 @@ model Milestone {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   project      Project      @relation(fields: [organizationId, projectId], references: [organizationId, id], onDelete: Cascade)
+  tasks        Task[]
 
   @@unique([organizationId, id])
   @@index([organizationId, projectId, position])
@@ -351,6 +352,7 @@ model Task {
   id              String       @id @default(uuid()) @db.Uuid
   organizationId  String       @db.Uuid @map("organization_id")
   projectId       String?      @db.Uuid @map("project_id")
+  milestoneId     String?      @db.Uuid @map("milestone_id")
   departmentId    String?      @db.Uuid @map("department_id")
   creatorId       String       @db.Uuid @map("creator_id")
   title           String
@@ -368,6 +370,7 @@ model Task {
 
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   project      Project?        @relation(fields: [organizationId, projectId], references: [organizationId, id])
+  milestone    Milestone?      @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   department   Department?     @relation(fields: [organizationId, departmentId], references: [organizationId, id])
   creator      User            @relation("TaskCreator", fields: [creatorId], references: [id])
   assignees    TaskAssignee[]
@@ -380,6 +383,7 @@ model Task {
   @@unique([organizationId, id])
   @@index([organizationId, status, deletedAt])
   @@index([organizationId, projectId, status])
+  @@index([milestoneId])
   @@index([organizationId, dueAt])
   @@map("tasks")
 }

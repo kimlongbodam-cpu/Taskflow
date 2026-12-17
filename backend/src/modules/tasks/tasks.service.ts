@@ -19,6 +19,11 @@ import { CreateTaskDto } from "./dto/create-task.dto";
 import { ListTasksQuery } from "./dto/list-tasks.query";
 import { UpdateTaskDto } from "./dto/update-task.dto";
 import { assertTaskStatusTransition } from "./task-status-transition";
+import {
+  removeEmptyWeekMilestone,
+  resolveAutoMilestone,
+  syncMilestoneCompletion,
+} from "@/modules/projects/milestone-sync";
 
 const taskInclude = {
   assignees: {
@@ -38,6 +43,14 @@ const taskInclude = {
     select: {
       id: true,
       name: true,
+    },
+  },
+  milestone: {
+    select: {
+      id: true,
+      title: true,
+      dueAt: true,
+      doneAt: true,
     },
   },
   department: {
@@ -170,14 +183,25 @@ export class TasksService {
     }
 
     await this.assertReferences(organizationId, dto);
+    await this.assertMilestone(organizationId, dto.milestoneId, dto.projectId);
     await this.assertActiveMembers(organizationId, dto.assigneeIds);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const milestoneId =
+          dto.milestoneId === undefined && dto.projectId && dto.dueAt
+            ? await resolveAutoMilestone(
+                tx,
+                organizationId,
+                dto.projectId,
+                new Date(dto.dueAt),
+              )
+            : (dto.milestoneId ?? null);
         const task = await tx.task.create({
           data: {
             organizationId,
             projectId: dto.projectId,
+            milestoneId,
             departmentId: dto.departmentId,
             creatorId: actorId,
             title: dto.title.trim(),
@@ -196,6 +220,7 @@ export class TasksService {
           },
           include: taskInclude,
         });
+        await syncMilestoneCompletion(tx, organizationId, [milestoneId]);
         const response = this.present(task);
         const responseJson = this.toJson(response);
 
@@ -299,11 +324,51 @@ export class TasksService {
     if (dto.status) assertTaskStatusTransition(before.status, dto.status);
 
     await this.assertReferences(organizationId, dto);
+    const nextProjectId =
+      dto.projectId === undefined ? before.projectId : dto.projectId;
+    let nextMilestoneId: string | null | undefined = dto.milestoneId;
+    // Re-pick the milestone by deadline when the caller did not choose one and
+    // the project/deadline change makes the current assignment stale.
+    let autoMilestone = false;
+    const nextDueAt = dto.dueAt ? new Date(dto.dueAt) : before.dueAt;
+    if (nextMilestoneId) {
+      await this.assertMilestone(organizationId, nextMilestoneId, nextProjectId);
+    } else if (nextMilestoneId === undefined) {
+      const projectChanged = nextProjectId !== before.projectId;
+      const dueChanged =
+        Boolean(dto.dueAt) &&
+        before.dueAt?.getTime() !== nextDueAt?.getTime();
+      if (dto.autoMilestone) {
+        nextMilestoneId = null;
+        autoMilestone = Boolean(nextProjectId && nextDueAt);
+      } else if (projectChanged) {
+        // Old milestone belongs to the old project.
+        nextMilestoneId = null;
+        autoMilestone = Boolean(nextProjectId && nextDueAt);
+      } else if (dueChanged && nextProjectId && nextDueAt) {
+        if (before.milestone) {
+          // Keep it while the new deadline still fits inside the milestone.
+          autoMilestone =
+            before.milestone.dueAt.getTime() < nextDueAt.getTime();
+        } else {
+          // First deadline for a task that never had a milestone.
+          autoMilestone = before.dueAt === null;
+        }
+      }
+    }
     if (dto.assigneeIds) {
       await this.assertActiveMembers(organizationId, dto.assigneeIds);
     }
 
     return this.prisma.$transaction(async (tx) => {
+      if (autoMilestone && nextProjectId && nextDueAt) {
+        nextMilestoneId = await resolveAutoMilestone(
+          tx,
+          organizationId,
+          nextProjectId,
+          nextDueAt,
+        );
+      }
       const updated = await tx.task.updateMany({
         where: {
           id: taskId,
@@ -321,6 +386,7 @@ export class TasksService {
           dueAt: dto.dueAt ? new Date(dto.dueAt) : undefined,
           projectId:
             dto.projectId === undefined ? undefined : dto.projectId,
+          milestoneId: nextMilestoneId,
           departmentId:
             dto.departmentId === undefined ? undefined : dto.departmentId,
           version: { increment: 1 },
@@ -345,6 +411,18 @@ export class TasksService {
             assignedBy: actorId,
           })),
         });
+      }
+
+      await syncMilestoneCompletion(tx, organizationId, [
+        before.milestoneId,
+        nextMilestoneId === undefined ? before.milestoneId : nextMilestoneId,
+      ]);
+      if (
+        before.milestoneId &&
+        nextMilestoneId !== undefined &&
+        nextMilestoneId !== before.milestoneId
+      ) {
+        await removeEmptyWeekMilestone(tx, organizationId, before.milestoneId);
       }
 
       const after = await tx.task.findUniqueOrThrow({
@@ -430,6 +508,9 @@ export class TasksService {
         data: { status: "CANCELLED" },
       }),
     ]);
+    await syncMilestoneCompletion(this.prisma, organizationId, [
+      before.milestoneId,
+    ]);
     this.realtime.emitToOrganization(organizationId, "task.deleted", {
       id: taskId,
       deleted: true,
@@ -452,6 +533,24 @@ export class TasksService {
       throw new BadRequestException({
         code: "INVALID_ASSIGNEE",
         message: "Người nhận phải là thành viên đang hoạt động trong tổ chức",
+      });
+    }
+  }
+
+  private async assertMilestone(
+    organizationId: string,
+    milestoneId: string | null | undefined,
+    projectId: string | null | undefined,
+  ) {
+    if (!milestoneId) return;
+    const milestone = await this.prisma.milestone.findFirst({
+      where: { id: milestoneId, organizationId },
+      select: { projectId: true },
+    });
+    if (!milestone || milestone.projectId !== projectId) {
+      throw new BadRequestException({
+        code: "INVALID_MILESTONE",
+        message: "Milestone phải thuộc cùng dự án với task",
       });
     }
   }
@@ -502,6 +601,7 @@ export class TasksService {
       source: task.source,
       version: task.version,
       project: task.project,
+      milestone: task.milestone,
       department: task.department,
       creator: task.creator,
       assignees: task.assignees.map(({ user, assignedAt }) => ({

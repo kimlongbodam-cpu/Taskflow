@@ -412,7 +412,7 @@ function personLite(u: {
     name: u.name,
     email: u.email,
     initials,
-    color: "#4f46e5",
+    color: "#44493c",
   };
 }
 

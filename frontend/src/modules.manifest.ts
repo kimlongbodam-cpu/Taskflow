@@ -46,7 +46,6 @@ export const appModules: AppModuleDefinition[] = [
     icon: "tasks",
     href: "/tasks",
     navGroup: "work",
-    badge: "2",
     enabled: true,
   },
   {
@@ -55,7 +54,6 @@ export const appModules: AppModuleDefinition[] = [
     icon: "projects",
     href: "/projects",
     navGroup: "work",
-    badge: "1",
     enabled: true,
   },
   {
@@ -72,7 +70,6 @@ export const appModules: AppModuleDefinition[] = [
     icon: "chat",
     href: "/chat",
     navGroup: "collab",
-    badge: "5",
     enabled: true,
   },
   {
@@ -81,8 +78,6 @@ export const appModules: AppModuleDefinition[] = [
     icon: "sparkles",
     href: "/ai",
     navGroup: "collab",
-    badge: "4",
-    badgeTone: "ai",
     enabled: true,
   },
   {

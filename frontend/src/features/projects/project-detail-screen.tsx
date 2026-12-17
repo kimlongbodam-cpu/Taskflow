@@ -61,6 +61,8 @@ interface ProjectDetailScreenProps {
     dueAt: string;
   }) => Promise<void>;
   onToggleMilestone: (milestoneId: string, done: boolean) => Promise<void>;
+  /** Group deadline tasks without a milestone into weekly milestones */
+  onAutoMilestones?: () => Promise<void>;
   onUpdateProject: (input: ProjectEditInput) => Promise<void>;
   onDeleteProject: () => Promise<void>;
   onToast: (message: string) => void;
@@ -77,11 +79,13 @@ export function ProjectDetailScreen({
   onEditTask,
   onCreateMilestone,
   onToggleMilestone,
+  onAutoMilestones,
   onUpdateProject,
   onDeleteProject,
   onToast,
 }: ProjectDetailScreenProps) {
   const [milestoneOpen, setMilestoneOpen] = useState(false);
+  const [autoRunning, setAutoRunning] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -148,6 +152,30 @@ export function ProjectDetailScreen({
   const health = healthCopy[project.health];
   const milestones: Milestone[] = project.milestones ?? [];
   const projectName = project.name;
+  const unlinkedWithDue = tasks.filter(
+    (task) =>
+      task.dueAt && (!task.milestoneId || !milestones.some((m) => m.id === task.milestoneId)),
+  ).length;
+  const taskGroups = [
+    ...milestones.map((item) => ({
+      key: item.id,
+      title: item.title,
+      meta: `${item.dueLabel} · ${tasks.filter((t) => t.milestoneId === item.id && t.status === "done").length}/${tasks.filter((t) => t.milestoneId === item.id).length} task xong`,
+      done: item.isDone,
+      tasks: tasks.filter((task) => task.milestoneId === item.id),
+    })),
+    {
+      key: "none",
+      title: "Chưa gắn milestone",
+      meta: "",
+      done: false,
+      tasks: tasks.filter(
+        (task) =>
+          !task.milestoneId ||
+          !milestones.some((item) => item.id === task.milestoneId),
+      ),
+    },
+  ].filter((group) => group.tasks.length > 0);
 
   async function handleDelete() {
     if (deleting) return;
@@ -291,7 +319,14 @@ export function ProjectDetailScreen({
             </div>
           ) : (
             <div className="project-task-list">
-              {tasks.map((task) => (
+              {taskGroups.map((group) => (
+                <div className="milestone-group" key={group.key}>
+                  <header className={`milestone-group-head${group.done ? " done" : ""}`}>
+                    <span className="milestone-group-dot" />
+                    <strong>{group.title}</strong>
+                    {group.meta ? <small>{group.meta}</small> : null}
+                  </header>
+              {group.tasks.map((task) => (
                 <article
                   className={`project-task-row${onEditTask ? " clickable" : ""}`}
                   key={task.id}
@@ -362,6 +397,8 @@ export function ProjectDetailScreen({
                   </footer>
                 </article>
               ))}
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -371,13 +408,39 @@ export function ProjectDetailScreen({
             <div className="section-title">
               <h2>Milestone</h2>
             </div>
-            <button
-              type="button"
-              className="button button-secondary button-sm"
-              onClick={() => setMilestoneOpen(true)}
-            >
-              <Icon name="plus" size={14} /> Thêm
-            </button>
+            <div className="panel-header-actions">
+              {onAutoMilestones ? (
+                <button
+                  type="button"
+                  className="button button-secondary button-sm"
+                  disabled={autoRunning || unlinkedWithDue === 0}
+                  title={
+                    unlinkedWithDue > 0
+                      ? `Nhóm ${unlinkedWithDue} task chưa gắn milestone theo tuần hạn chót`
+                      : "Mọi task có hạn chót đều đã gắn milestone"
+                  }
+                  onClick={() => {
+                    setAutoRunning(true);
+                    void onAutoMilestones().finally(() => setAutoRunning(false));
+                  }}
+                >
+                  <Icon name="sparkles" size={14} />{" "}
+                  {autoRunning ? "Đang tạo…" : "Tạo từ task"}
+                  {unlinkedWithDue > 0 ? (
+                    <span className="count-pill">{unlinkedWithDue}</span>
+                  ) : null}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="button button-secondary button-sm button-icon-sm"
+                onClick={() => setMilestoneOpen(true)}
+                aria-label="Thêm milestone"
+                title="Thêm milestone"
+              >
+                <Icon name="plus" size={14} />
+              </button>
+            </div>
           </header>
           {milestones.length === 0 ? (
             <p className="field-hint">Chưa có milestone.</p>
@@ -402,21 +465,35 @@ export function ProjectDetailScreen({
                   <span className="milestone-dot" />
                   <strong>{item.title}</strong>
                   <small>
-                    {item.isDone ? "Xong · " : "Click để hoàn thành · "}
+                    {item.isDone
+                      ? "Xong · "
+                      : item.taskCount > 0
+                        ? "Tự xong khi hết task · "
+                        : "Click để hoàn thành · "}
                     {item.dueLabel}
                   </small>
+                  {item.taskCount > 0 ? (
+                    <small className="mono">
+                      {item.doneTaskCount}/{item.taskCount} task
+                    </small>
+                  ) : null}
                 </button>
               ))}
             </div>
           )}
           <button
             type="button"
-            className="button button-primary button-sm"
-            style={{ marginTop: 14 }}
+            className="button button-primary button-sm milestone-add-button"
             onClick={() => setMilestoneOpen(true)}
           >
             <Icon name="plus" size={14} /> Thêm milestone
           </button>
+          {onAutoMilestones && unlinkedWithDue === 0 ? (
+            <p className="field-hint milestone-auto-hint">
+              “Tạo từ task” sẽ sáng lên khi có task có hạn chót chưa gắn
+              milestone.
+            </p>
+          ) : null}
         </section>
       </div>
 

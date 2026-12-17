@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -52,6 +53,17 @@ export class UpdateTaskDto {
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
   projectId?: string | null;
+
+  /** Pass null to detach from milestone */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  milestoneId?: string | null;
+
+  /** Re-pick the milestone from the deadline (ignored when milestoneId is set) */
+  @IsOptional()
+  @IsBoolean()
+  autoMilestone?: boolean;
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)

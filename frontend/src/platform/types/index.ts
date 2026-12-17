@@ -73,6 +73,8 @@ export interface Task {
   progress?: number;
   project?: string;
   projectId?: string;
+  milestone?: string;
+  milestoneId?: string;
   risk?: string;
   reminder?: boolean;
   /** Optimistic concurrency for PATCH /tasks/:id */
@@ -112,6 +114,8 @@ export interface Milestone {
   dueLabel: string;
   isDone: boolean;
   position: number;
+  taskCount: number;
+  doneTaskCount: number;
 }
 
 export interface Project {
@@ -164,6 +168,8 @@ export interface ApiMilestone {
   doneAt: string | null;
   position: number;
   isDone: boolean;
+  taskCount?: number;
+  doneTaskCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -356,6 +362,12 @@ export interface ApiTask {
   source: string;
   version: number;
   project: { id: string; name: string } | null;
+  milestone?: {
+    id: string;
+    title: string;
+    dueAt: string;
+    doneAt: string | null;
+  } | null;
   department: { id: string; name: string } | null;
   creator: { id: string; name: string };
   assignees: Array<{
@@ -392,5 +404,7 @@ export interface CreateTaskInput {
   dueAt?: string;
   assigneeIds: string[];
   projectId?: string;
+  /** Omit = auto by deadline; null = no milestone */
+  milestoneId?: string | null;
   departmentId?: string;
 }

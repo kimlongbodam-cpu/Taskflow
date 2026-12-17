@@ -70,6 +70,14 @@ export async function listMilestones(projectId: string) {
   });
 }
 
+export async function autoCreateMilestonesRequest(projectId: string) {
+  return apiRequest<{
+    created: ApiMilestone[];
+    linkedTasks: number;
+    skippedNoDue: number;
+  }>(`/projects/${projectId}/milestones/auto`, { method: "POST" });
+}
+
 export async function createMilestoneRequest(
   projectId: string,
   body: { title: string; dueAt: string; position?: number },

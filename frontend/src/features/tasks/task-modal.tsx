@@ -27,6 +27,7 @@ export function TaskModal({
   const [description, setDescription] = useState("");
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [projectId, setProjectId] = useState("");
+  const [milestoneId, setMilestoneId] = useState(AUTO_MILESTONE);
   const [priority, setPriority] = useState<Priority>("P2");
   const [dueAt, setDueAt] = useState(defaultDueLocal());
   const [submitting, setSubmitting] = useState(false);
@@ -52,6 +53,9 @@ export function TaskModal({
 
   if (!open) return null;
 
+  const milestoneOptions =
+    projects.find((project) => project.id === projectId)?.milestones ?? [];
+
   function toggleAssignee(person: Person) {
     setAssigneeIds((current) =>
       current.includes(person.id)
@@ -72,11 +76,15 @@ export function TaskModal({
         dueAt: dueIso,
         assigneeIds,
         projectId: projectId || undefined,
+        milestoneId: !projectId || milestoneId === AUTO_MILESTONE
+          ? undefined
+          : milestoneId || null,
       });
       setTitle("");
       setDescription("");
       setAssigneeIds(members[0] ? [members[0].id] : []);
       setProjectId(defaultProjectId ?? "");
+      setMilestoneId(AUTO_MILESTONE);
       setPriority("P2");
       setDueAt(defaultDueLocal());
     } catch {
@@ -187,7 +195,10 @@ export function TaskModal({
             <span>Dự án</span>
             <select
               value={projectId}
-              onChange={(event) => setProjectId(event.target.value)}
+              onChange={(event) => {
+                setProjectId(event.target.value);
+                setMilestoneId(AUTO_MILESTONE);
+              }}
             >
               <option value="">Không thuộc dự án</option>
               {projects.map((project) => (
@@ -202,6 +213,32 @@ export function TaskModal({
               </small>
             ) : null}
           </label>
+
+          {projectId ? (
+            <label className="field">
+              <span>Milestone</span>
+              <select
+                value={milestoneId}
+                onChange={(event) => setMilestoneId(event.target.value)}
+              >
+                <option value={AUTO_MILESTONE}>
+                  Tự động theo hạn chót
+                </option>
+                <option value="">Không gắn milestone</option>
+                {milestoneOptions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} · {item.dueLabel}
+                  </option>
+                ))}
+              </select>
+              {milestoneId === AUTO_MILESTONE ? (
+                <small className="field-hint">
+                  Gắn vào milestone chưa xong gần nhất có hạn sau hạn task;
+                  nếu không có, tự tạo milestone theo tuần.
+                </small>
+              ) : null}
+            </label>
+          ) : null}
 
           <label className="field">
             <span>Mô tả</span>
@@ -235,6 +272,8 @@ export function TaskModal({
     </div>
   );
 }
+
+const AUTO_MILESTONE = "__auto__";
 
 function defaultDueLocal() {
   const date = new Date();

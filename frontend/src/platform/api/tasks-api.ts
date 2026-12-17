@@ -48,6 +48,10 @@ export async function updateTaskRequest(
     dueAt?: string;
     /** null clears project assignment */
     projectId?: string | null;
+    /** null detaches the milestone */
+    milestoneId?: string | null;
+    /** Let the API pick the milestone from the deadline */
+    autoMilestone?: boolean;
     assigneeIds?: string[];
   },
 ) {
