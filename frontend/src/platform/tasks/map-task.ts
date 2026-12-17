@@ -7,13 +7,13 @@ import type {
 } from "@/platform/types";
 
 const AVATAR_COLORS = [
-  "#0ea5e9",
-  "#ec4899",
-  "#f59e0b",
-  "#10b981",
-  "#8b5cf6",
-  "#ef4444",
-  "#4f46e5",
+  "#4a6b22",
+  "#af3017",
+  "#723263",
+  "#a65b00",
+  "#2e6f3e",
+  "#8e4a7c",
+  "#44493c",
 ];
 
 export function initialsFromName(name: string) {
@@ -97,6 +97,8 @@ export function mapApiTaskToUi(
     dueLabel: formatDueLabel(task.dueAt),
     project: task.project?.name,
     projectId: task.project?.id,
+    milestone: task.milestone?.title,
+    milestoneId: task.milestone?.id,
     assignees: task.assignees.map((assignee) => personFromUser(assignee)),
     version: task.version,
     description: task.description,

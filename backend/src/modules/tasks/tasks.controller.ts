@@ -27,6 +27,7 @@ import { RolesGuard } from "@/common/guards/roles.guard";
 import { JwtAuthGuard } from "@/platform/auth/jwt-auth.guard";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import {
+  AddLinkAttachmentDto,
   CreateChecklistItemDto,
   CreateCommentDto,
   CreateLabelDto,
@@ -226,6 +227,16 @@ export class TasksController {
     },
   ) {
     return this.extras.uploadAttachment(organization.id, taskId, user.id, file);
+  }
+
+  @Post(":taskId/attachments/link")
+  addLinkAttachment(
+    @CurrentOrganization() organization: Express.OrganizationContext,
+    @CurrentUser() user: Express.AuthUser,
+    @Param("taskId", new ParseUUIDPipe()) taskId: string,
+    @Body() dto: AddLinkAttachmentDto,
+  ) {
+    return this.extras.addLinkAttachment(organization.id, taskId, user.id, dto);
   }
 
   @Delete(":taskId/attachments/:attachmentId")

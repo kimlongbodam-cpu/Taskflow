@@ -18,6 +18,12 @@ import { CreateMilestoneDto } from "./dto/create-milestone.dto";
 import { CreateProjectDto } from "./dto/create-project.dto";
 import { ListProjectsQuery } from "./dto/list-projects.query";
 import { UpdateMilestoneDto } from "./dto/update-milestone.dto";
+import {
+  reorderMilestones,
+  syncMilestoneCompletion,
+  weekStartOf,
+  weekTitle,
+} from "./milestone-sync";
 import { UpdateProjectDto } from "./dto/update-project.dto";
 
 const projectInclude = {
@@ -29,6 +35,12 @@ const projectInclude = {
   },
   milestones: {
     orderBy: [{ position: "asc" as const }, { dueAt: "asc" as const }],
+    include: {
+      tasks: {
+        where: { deletedAt: null },
+        select: { status: true },
+      },
+    },
   },
   _count: {
     select: {
@@ -335,8 +347,106 @@ export class ProjectsService {
     const milestones = await this.prisma.milestone.findMany({
       where: { organizationId, projectId },
       orderBy: [{ position: "asc" }, { dueAt: "asc" }],
+      include: {
+        tasks: { where: { deletedAt: null }, select: { status: true } },
+      },
     });
     return milestones.map((item) => this.presentMilestone(item));
+  }
+
+  /**
+   * Creates one milestone per due-date week (Mon–Sun, Asia/Ho_Chi_Minh) from the
+   * project's tasks that have a deadline but no milestone, links those tasks,
+   * then re-orders all milestones by due date.
+   */
+  async autoCreateMilestones(
+    organizationId: string,
+    actorId: string,
+    projectId: string,
+  ) {
+    await this.assertProject(organizationId, projectId);
+
+    const candidates = await this.prisma.task.findMany({
+      where: { organizationId, projectId, deletedAt: null, milestoneId: null },
+      select: { id: true, dueAt: true },
+    });
+    const withDue = candidates.filter(
+      (task): task is { id: string; dueAt: Date } => task.dueAt !== null,
+    );
+    const skippedNoDue = candidates.length - withDue.length;
+
+    const groups = new Map<number, { id: string; dueAt: Date }[]>();
+    for (const task of withDue) {
+      const monday = weekStartOf(task.dueAt);
+      groups.set(monday, [...(groups.get(monday) ?? []), task]);
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const createdIds: string[] = [];
+      const touchedIds: string[] = [];
+      for (const [monday, tasks] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+        const dueAt = new Date(Math.max(...tasks.map((t) => t.dueAt.getTime())));
+        const title = weekTitle(monday);
+        // Re-running reuses the week's milestone instead of duplicating it.
+        const existing = await tx.milestone.findFirst({
+          where: { organizationId, projectId, title },
+        });
+        const milestone = existing
+          ? await tx.milestone.update({
+              where: { id: existing.id },
+              data: {
+                dueAt:
+                  existing.dueAt.getTime() >= dueAt.getTime()
+                    ? existing.dueAt
+                    : dueAt,
+              },
+            })
+          : await tx.milestone.create({
+              data: { organizationId, projectId, title, dueAt },
+            });
+        await tx.task.updateMany({
+          where: { organizationId, id: { in: tasks.map((t) => t.id) } },
+          data: { milestoneId: milestone.id, version: { increment: 1 } },
+        });
+        if (existing) touchedIds.push(milestone.id);
+        else createdIds.push(milestone.id);
+      }
+
+      await reorderMilestones(tx, organizationId, projectId);
+      await syncMilestoneCompletion(tx, organizationId, [
+        ...createdIds,
+        ...touchedIds,
+      ]);
+
+      const created = await tx.milestone.findMany({
+        where: { id: { in: createdIds } },
+        orderBy: { dueAt: "asc" },
+        include: {
+          tasks: { where: { deletedAt: null }, select: { status: true } },
+        },
+      });
+      const views = created.map((item) => this.presentMilestone(item));
+      if (withDue.length > 0) {
+        await tx.auditLog.create({
+          data: {
+            organizationId,
+            actorType: ActorType.USER,
+            actorId,
+            actionType: "milestone.auto_created",
+            entityType: "project",
+            entityId: projectId,
+            payload: this.toJson({ milestones: views, linkedTasks: withDue.length }),
+          },
+        });
+      }
+      return views;
+    });
+
+    return {
+      created: result,
+      linkedTasks: withDue.length,
+      skippedNoDue,
+    };
   }
 
   async createMilestone(
@@ -551,11 +661,15 @@ export class ProjectsService {
     position: number;
     createdAt: Date;
     updatedAt: Date;
+    tasks?: Array<{ status: TaskStatus }>;
   }) {
     return {
       id: item.id,
       organizationId: item.organizationId,
       projectId: item.projectId,
+      taskCount: item.tasks?.length ?? 0,
+      doneTaskCount:
+        item.tasks?.filter((task) => task.status === TaskStatus.DONE).length ?? 0,
       title: item.title,
       dueAt: item.dueAt,
       doneAt: item.doneAt,

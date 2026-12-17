@@ -1,0 +1,26 @@
+{
+  "name": "teamflow-worker-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen:schema": "node scripts/make-sqlite-schema.mjs",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "dev": "wrangler dev",
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate:local": "wrangler d1 migrations apply teamflow --local",
+    "migrate:remote": "./wr.sh d1 migrations apply teamflow --remote",
+    "deploy": "./wr.sh deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "prisma": "^6.19.3",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.175.0"
+  },
+  "dependencies": {
+    "@prisma/adapter-d1": "^6.19.3",
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "hono": "^5.0.3"
+  }
+}

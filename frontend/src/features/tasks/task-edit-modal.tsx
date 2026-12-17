@@ -12,6 +12,7 @@ import type {
 import { Avatar } from "@/shared/components/ui";
 import { Icon } from "@/shared/components/icon";
 import { TaskExtrasPanel } from "@/features/tasks/task-extras-panel";
+import { TaskResultsPanel } from "@/features/tasks/task-results-panel";
 import { useEffect, useState } from "react";
 
 export interface TaskEditPayload {
@@ -21,6 +22,9 @@ export interface TaskEditPayload {
   status: TaskStatus;
   dueAt?: string;
   projectId: string | null;
+  /** undefined = unchanged (API may re-pick on deadline/project change) */
+  milestoneId?: string | null;
+  autoMilestone?: boolean;
   assigneeIds: string[];
 }
 
@@ -53,6 +57,7 @@ export function TaskEditModal({
   const [status, setStatus] = useState<TaskStatus>("new");
   const [dueAt, setDueAt] = useState("");
   const [projectId, setProjectId] = useState("");
+  const [milestoneId, setMilestoneId] = useState("");
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -66,6 +71,7 @@ export function TaskEditModal({
     setStatus(task.status);
     setDueAt(toLocalInput(task.dueAt));
     setProjectId(task.projectId ?? "");
+    setMilestoneId(task.milestoneId ?? "");
     setAssigneeIds(task.assignees.map((a) => a.id));
     setDetail(task);
     // Load full detail (checklist, labels, comments, files)
@@ -92,6 +98,8 @@ export function TaskEditModal({
   if (!open || !task) return null;
 
   const currentTask = detail ?? task;
+  const milestoneOptions =
+    projects.find((project) => project.id === projectId)?.milestones ?? [];
 
   function toggleAssignee(person: Person) {
     setAssigneeIds((current) =>
@@ -112,6 +120,12 @@ export function TaskEditModal({
         status,
         dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
         projectId: projectId || null,
+        ...(milestoneId === AUTO_MILESTONE
+          ? { autoMilestone: true }
+          : milestoneId === (currentTask.milestoneId ?? "") &&
+              projectId === (currentTask.projectId ?? "")
+            ? {}
+            : { milestoneId: (projectId && milestoneId) || null }),
         assigneeIds,
       });
       onClose();
@@ -235,7 +249,10 @@ export function TaskEditModal({
               <span>Dự án</span>
               <select
                 value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}
+                onChange={(event) => {
+                  setProjectId(event.target.value);
+                  setMilestoneId(AUTO_MILESTONE);
+                }}
               >
                 <option value="">Không thuộc dự án</option>
                 {projects.map((project) => (
@@ -247,6 +264,30 @@ export function TaskEditModal({
             </label>
           </div>
 
+          {projectId ? (
+            <label className="field">
+              <span>Milestone</span>
+              <select
+                value={milestoneId}
+                onChange={(event) => setMilestoneId(event.target.value)}
+              >
+                <option value={AUTO_MILESTONE}>
+                  Tự động theo hạn chót
+                </option>
+                <option value="">Không gắn milestone</option>
+                {milestoneOptions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} · {item.dueLabel}
+                  </option>
+                ))}
+              </select>
+              <small className="field-hint">
+                Đổi hạn chót muộn hơn hạn milestone thì task tự chuyển sang
+                milestone phù hợp.
+              </small>
+            </label>
+          ) : null}
+
           <label className="field">
             <span>Mô tả</span>
             <textarea
@@ -255,17 +296,21 @@ export function TaskEditModal({
             />
           </label>
 
+          <TaskResultsPanel
+            taskId={currentTask.id}
+            onToast={onToast ?? (() => undefined)}
+          />
+
           <TaskExtrasPanel
             task={currentTask}
             members={members}
             onToast={onToast ?? (() => undefined)}
             onTaskPatch={(patch) => {
-              setDetail((d) => {
-                const base = d ?? currentTask;
-                const next = { ...base, ...patch };
-                onTaskLocalUpdate?.(next);
-                return next;
-              });
+              // Update the parent outside the state updater: calling it inside makes React
+              // set state on WorkspaceProvider while rendering this modal.
+              const next = { ...currentTask, ...patch };
+              setDetail(next);
+              onTaskLocalUpdate?.(next);
             }}
           />
         </div>
@@ -306,6 +351,8 @@ export function TaskEditModal({
     </div>
   );
 }
+
+const AUTO_MILESTONE = "__auto__";
 
 function toLocalInput(iso?: string) {
   if (!iso) return "";

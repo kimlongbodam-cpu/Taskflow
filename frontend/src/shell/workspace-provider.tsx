@@ -305,6 +305,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             | "PAUSED",
           dueAt: input.dueAt,
           projectId: input.projectId,
+          milestoneId: input.milestoneId,
+          autoMilestone: input.autoMilestone,
           assigneeIds: input.assigneeIds,
         });
         const uiTask = mapApiTaskToUi(data, user?.id);

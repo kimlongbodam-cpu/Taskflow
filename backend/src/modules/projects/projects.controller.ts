@@ -96,6 +96,20 @@ export class ProjectsController {
     return this.projectsService.listMilestones(organization.id, projectId);
   }
 
+  @Post("projects/:projectId/milestones/auto")
+  @Roles(OrganizationRole.ADMIN, OrganizationRole.MANAGER)
+  autoCreateMilestones(
+    @CurrentOrganization() organization: Express.OrganizationContext,
+    @CurrentUser() user: Express.AuthUser,
+    @Param("projectId", new ParseUUIDPipe()) projectId: string,
+  ) {
+    return this.projectsService.autoCreateMilestones(
+      organization.id,
+      user.id,
+      projectId,
+    );
+  }
+
   @Post("projects/:projectId/milestones")
   @Roles(OrganizationRole.ADMIN, OrganizationRole.MANAGER)
   createMilestone(

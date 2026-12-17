@@ -4,6 +4,7 @@ import { ProjectDetailScreen } from "@/features/projects/project-detail-screen";
 import type { ProjectEditInput } from "@/features/projects/project-edit-modal";
 import { ApiError } from "@/platform/api/api-client";
 import {
+  autoCreateMilestonesRequest,
   createMilestoneRequest,
   deleteProjectRequest,
   getProject,
@@ -73,15 +74,43 @@ export default function ProjectDetailPage() {
     void load();
   }, [load]);
 
+  // Reload when any task of this project changes (status, milestone, …) so
+  // milestone auto-completion done by the API shows up immediately.
+  const relatedTasksKey = workspaceTasks
+    .filter((task) => task.projectId === projectId)
+    .map((task) => `${task.id}:${task.version}`)
+    .join("|");
   useEffect(() => {
-    if (!projectId) return;
-    const related = workspaceTasks.some(
-      (task) => task.projectId === projectId,
-    );
-    if (!related) return;
+    if (!projectId || !relatedTasksKey) return;
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceTasks.length, projectId]);
+  }, [relatedTasksKey, projectId]);
+
+  async function handleAutoMilestones() {
+    if (!projectId) return;
+    try {
+      const { data } = await autoCreateMilestonesRequest(projectId);
+      if (data.linkedTasks === 0) {
+        showToast("Không có task nào có hạn chót mà chưa gắn milestone");
+        return;
+      }
+      showToast(
+        `Đã gắn ${data.linkedTasks} task` +
+          (data.created.length > 0
+            ? ` vào ${data.created.length} milestone mới`
+            : " vào milestone tuần sẵn có") +
+          (data.skippedNoDue > 0
+            ? ` (bỏ qua ${data.skippedNoDue} task chưa có hạn chót)`
+            : ""),
+      );
+      await load();
+      void refreshProjects();
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Không tạo được milestone";
+      showToast(message);
+    }
+  }
 
   async function handleCreateMilestone(input: {
     title: string;
@@ -186,6 +215,7 @@ export default function ProjectDetailPage() {
       onCreateTask={(id) => openCreateTask(id)}
       onEditTask={openEditTask}
       onCreateMilestone={handleCreateMilestone}
+      onAutoMilestones={handleAutoMilestones}
       onToggleMilestone={handleToggleMilestone}
       onUpdateProject={handleUpdateProject}
       onDeleteProject={handleDeleteProject}

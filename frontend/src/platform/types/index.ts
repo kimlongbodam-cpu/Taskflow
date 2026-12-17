@@ -53,12 +53,45 @@ export interface TaskComment {
 
 export interface TaskAttachment {
   id: string;
+  /** Set for link attachments; open this instead of downloading. */
+  url?: string | null;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
   createdAt: string;
   uploader?: { id: string; name: string } | null;
   downloadUrl?: string;
+}
+
+export interface TaskResultLink {
+  label: string;
+  url: string;
+}
+
+export interface TaskResultMetric {
+  name: string;
+  value: number;
+  unit: string;
+}
+
+export interface TaskResult {
+  id: string;
+  taskId: string;
+  task: { id: string; title: string; status: string };
+  note: string | null;
+  links: TaskResultLink[];
+  metrics: TaskResultMetric[];
+  author: { id: string; name: string; email?: string; avatar?: string | null };
+  attachments: TaskAttachment[];
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectResults {
+  results: TaskResult[];
+  totals: Array<TaskResultMetric & { count: number }>;
+  summary: { results: number; tasks: number; links: number; files: number };
 }
 
 export interface Task {
@@ -73,6 +106,8 @@ export interface Task {
   progress?: number;
   project?: string;
   projectId?: string;
+  milestone?: string;
+  milestoneId?: string;
   risk?: string;
   reminder?: boolean;
   /** Optimistic concurrency for PATCH /tasks/:id */
@@ -112,6 +147,8 @@ export interface Milestone {
   dueLabel: string;
   isDone: boolean;
   position: number;
+  taskCount: number;
+  doneTaskCount: number;
 }
 
 export interface Project {
@@ -164,6 +201,8 @@ export interface ApiMilestone {
   doneAt: string | null;
   position: number;
   isDone: boolean;
+  taskCount?: number;
+  doneTaskCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -356,6 +395,12 @@ export interface ApiTask {
   source: string;
   version: number;
   project: { id: string; name: string } | null;
+  milestone?: {
+    id: string;
+    title: string;
+    dueAt: string;
+    doneAt: string | null;
+  } | null;
   department: { id: string; name: string } | null;
   creator: { id: string; name: string };
   assignees: Array<{
@@ -392,5 +437,7 @@ export interface CreateTaskInput {
   dueAt?: string;
   assigneeIds: string[];
   projectId?: string;
+  /** Omit = auto by deadline; null = no milestone */
+  milestoneId?: string | null;
   departmentId?: string;
 }

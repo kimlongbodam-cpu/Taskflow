@@ -11,6 +11,7 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 
 export class CreateTaskDto {
@@ -35,6 +36,15 @@ export class CreateTaskDto {
   @IsOptional()
   @IsUUID()
   projectId?: string;
+
+  /**
+   * Omit to auto-pick by deadline (nearest unfinished milestone due on/after
+   * the task, else the task's week milestone). Pass null for no milestone.
+   */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  milestoneId?: string | null;
 
   @IsOptional()
   @IsUUID()

@@ -19,7 +19,9 @@ export type IconName =
   | "send"
   | "chevron"
   | "building"
-  | "filter";
+  | "filter"
+  | "menu"
+  | "logout";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -118,6 +120,14 @@ export function Icon({ name, size = 18, ...props }: IconProps) {
       </>
     ),
     filter: <path d="M4 5h16M7 12h10M10 19h4" />,
+    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+    logout: (
+      <>
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="m16 17 5-5-5-5" />
+        <path d="M21 12H9" />
+      </>
+    ),
   };
 
   return (

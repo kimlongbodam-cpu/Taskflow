@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "teamflow-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-15",
+  "compatibility_flags": ["nodejs_compat"],
+  // Backend services are reused from ../backend/src; these aliases swap in Worker-friendly pieces.
+  "alias": {
+    "@prisma/client": "./generated/prisma/wasm.js",
+    "@nestjs/common": "./src/shims/nest-common.ts",
+    "@nestjs/config": "./src/shims/nest-config.ts",
+    "@nestjs/jwt": "./src/shims/nest-jwt.ts",
+    "bcrypt": "./src/shims/bcrypt.ts",
+    "class-validator": "../backend/node_modules/class-validator",
+    "class-transformer": "../backend/node_modules/class-transformer",
+    "reflect-metadata": "../backend/node_modules/reflect-metadata"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "teamflow", "database_id": "dedc52aa-d6ae-47f1-8175-31b92c0d8d53", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [{ "binding": "FILES", "id": "b6019a8424a34eb59eaf8ef3a7f35125" }],
+  "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "RealtimeHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RealtimeHub"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "FRONTEND_ORIGIN": "https://teamflow-web.teamflow-app.workers.dev,http://localhost:3000",
+    "JWT_ACCESS_TTL_SECONDS": "900",
+    "JWT_REFRESH_TTL_SECONDS": "604800"
+  },
+  "observability": { "enabled": true }
+}

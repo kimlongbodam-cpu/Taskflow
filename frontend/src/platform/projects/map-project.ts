@@ -28,6 +28,8 @@ export function mapApiMilestoneToUi(item: ApiMilestone): Milestone {
     dueLabel: formatDueLabel(item.dueAt),
     isDone: item.isDone,
     position: item.position,
+    taskCount: item.taskCount ?? 0,
+    doneTaskCount: item.doneTaskCount ?? 0,
   };
 }
 

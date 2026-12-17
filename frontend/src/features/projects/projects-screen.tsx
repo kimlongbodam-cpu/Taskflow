@@ -142,7 +142,7 @@ export function ProjectsScreen({
       {loading ? <p className="toolbar-hint">Đang tải dự án…</p> : null}
 
       {filtered.length === 0 && !loading ? (
-        <div className="panel">
+        <div className="panel empty-panel">
           <p>Chưa có dự án. Tạo dự án đầu tiên để gắn task và milestone.</p>
         </div>
       ) : (
